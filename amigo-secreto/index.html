@@ -694,7 +694,7 @@ const SEED=[
  {id:'seed-jose-miguel',n:'Jose Miguel',a:'',lk:'',op:'Gorra de los Dodgers\nEstuche para gimbal',no:'',ph:'/p/jose-miguel.jpg'},
  {id:'seed-bryan-g',n:'Bryan G',a:'',lk:'',op:'Tarjeta de regalo de H&M',no:'',ph:'/p/bryan-g.jpg'},
  {id:'seed-carlos-lizano',n:'Carlos Lizano',a:'',lk:'',op:'¡Sorpréndeme! Quiere que lo sorprendas con el regalo',no:'',ph:'/p/carlos-lizano.jpg'},
- {id:'seed-kris',n:'Kris',a:'',lk:'',op:'Protector solar Eucerin Oil Control Tinted FPS 50+, tono claro (o la versión sin color) — toque seco, piel mixta a grasa\nCrema Avène Cleanance Hydra, crema calmante (40 ml)\nCrema Acerin\nJabón líquido Bioderma rosado para piel sensible\nTarjeta de regalo de Siman o Walmart',no:'',ph:'/p/kris.jpg'},
+ {id:'seed-kris',n:'Kirs',a:'',lk:'',op:'Protector solar Eucerin Oil Control Tinted FPS 50+, tono claro (o la versión sin color) — toque seco, piel mixta a grasa\nCrema Avène Cleanance Hydra, crema calmante (40 ml)\nCrema Acerin\nJabón líquido Bioderma rosado para piel sensible\nTarjeta de regalo de Siman o Walmart',no:'',ph:'/p/kris.jpg'},
  {id:'seed-berenice',n:'Berenice',a:'',lk:'',op:'Gomitas Welch’s Fruit Snacks (Mixed Fruit)\nCosmetiquera Nube rosada — Karamawi Beauty (karamawicr.com), ₡7.900\nToallas desmaquillantes Karamawi Skin, 50 unidades (karamawicr.com), ₡3.900\nSuéter cárdigan de botones color café, de H&M\nMochila tradicional de FVM Bags (Instagram @fvmbags.cr), ₡15.000 — tienen varios colores en su catálogo y envían por Correos de CR',no:'',ph:'/p/berenice.jpg'},
  {id:'seed-maureen',n:'Maureen',a:'',lk:'',op:'¡Sorpréndeme! Quiere que la sorprendas con el regalo',no:'',ph:'/p/maureen.jpg'},
  {id:'seed-angely',n:'Angely',a:'',lk:'',op:'Gift card de Bath & Body Works\nPijama de algodón con blusa de botones y pantalón largo, talla M\nCojín lumbar',no:'Chocolates',ph:'/p/angely.jpg'},
@@ -714,7 +714,7 @@ const SEED=[
 S.removedSeeds=S.removedSeeds||[];
 for(const p of SEED){const cur=S.people.find(x=>x.id===p.id);
  if(!cur){if(!S.removedSeeds.includes(p.id))S.people.push({...p})}
- else for(const k of ['a','lk','op','no','ph'])if(!cur[k]&&p[k])cur[k]=p[k];}
+ else{cur.n=p.n;for(const k of ['a','lk','op','no','ph'])if(!cur[k]&&p[k])cur[k]=p[k];}}
 let uid=Date.now();const nid=()=>'p'+(uid++).toString(36);
 
 function go(s){if(s!=='inicio'&&!isAdmin()){openLogin(s);return}
