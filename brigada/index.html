@@ -6,7 +6,6 @@
 <title>Brigada de Emergencias · COOPEBANACIO</title>
 <meta name="claude:search" content="App móvil para la brigada de emergencias de oficina. Cada colaborador llena su ficha con consentimiento, ve un carné de emergencia con QR y reporta si está a salvo; los brigadistas ven el panel de personas, fichas médicas, un pase de lista en vivo durante una evacuación y un registro de atenciones con revaloraciones y cierre del incidente. Abre con una pantalla de ingreso azul marino con texturas, íconos de línea y formas orgánicas verdes. Se parece a una app de seguridad corporativa o de control de evacuación.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter+Tight:wght@500;600&family=Geist:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm, direct, signage-like — an emergency tool people trust in 3 seconds
@@ -145,7 +144,7 @@ textarea{min-height:70px;resize:vertical}
       <h3 class="sh"><span class="ib"><i data-lucide="user-round"></i></span>Datos generales</h3>
       <label class="f" for="iNom">Nombre completo</label><input type="text" id="iNom" required>
       <div class="grid2">
-        <div><label class="f" for="iArea">Área</label><select id="iArea"><option>Crédito</option><option>Captación</option><option>Contabilidad</option><option>Gerencia</option><option>Control Institucional</option><option>Servicio al Asociado</option><option>Tecnología</option></select></div>
+        <div><label class="f" for="iArea">Área</label><input type="text" id="iArea" placeholder="Ej.: su departamento"></div>
         <div><label class="f" for="iPiso">Ubicación del puesto</label><select id="iPiso"><option>Piso 1</option><option>Piso 2</option><option>Piso 3</option><option>Piso 4</option><option>Piso 5</option></select></div>
       </div>
       <div class="grid2">
@@ -176,7 +175,7 @@ textarea{min-height:70px;resize:vertical}
       <h3 class="sh"><span class="ib"><i data-lucide="shield-plus"></i></span>Brigada</h3>
       <label class="f">Capacitaciones que tengo</label>
       <div class="chips" id="iCap"></div>
-      <div class="chips" style="margin-top:14px"><label><input type="checkbox" id="iInt"> Me interesa unirme a la brigada</label></div>
+      
     </div>
     <div class="card">
       <div class="chips"><label><input type="checkbox" id="iOk"> Confirmo que la información es correcta y la actualizaré si cambia</label></div>
@@ -272,18 +271,7 @@ details.p li{margin-bottom:6px}
 <!-- EMERGENCIA -->
 <section class="view" id="v-emer">
   <div id="emerBox"></div>
-  <div class="card" id="mapCard">
-    <div class="ih"><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="map"></i></span>Mapa de evacuación</h3><span class="muted" id="mapSt"></span></div>
-    <div id="map" class="map" role="region" aria-label="Plano de evacuación"></div>
-    <div class="legend">
-      <span><b class="lg-l route"></b>Ruta de evacuación</span>
-      <span><b class="lg-d" style="background:#3f9e22"></b>Salida</span>
-      <span><b class="lg-d" style="background:#D7261E"></b>Extintor</span>
-      <span><b class="lg-d" style="background:#2563eb"></b>Botiquín</span>
-      <span id="lgPeople" hidden><b class="lg-d" style="background:#0f172a"></b>Persona reportada</span>
-    </div>
-    <p class="muted" style="margin:8px 0 0;font-size:13px">Plano ilustrativo: la ubicación de salidas, equipo y punto de reunión se reemplaza por el plano real del edificio.</p>
-  </div>
+  <div class="card" id="mapCard"><h3 class="sh"><span class="ib"><i data-lucide="map"></i></span>Plano de evacuación</h3><p class="muted" style="margin:0">Pendiente: se agregará con los planos oficiales de evacuación de los 5 pisos.</p><div id="map" hidden></div><span id="mapSt" hidden></span><span id="lgPeople" hidden></span></div>
   <div id="incBox"></div>
   <div class="card">
     <h3 class="sh"><span class="ib"><i data-lucide="book-open"></i></span>Protocolos</h3>
@@ -899,7 +887,7 @@ svg.lucide{stroke-width:1.75}
 .maplibregl-popup-tip{border-top-color:var(--card)!important;border-bottom-color:var(--card)!important}
 .map-err{display:grid;place-items:center;height:100%;color:var(--mut);font-size:14px;padding:20px;text-align:center}
 </style>
-<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+
 <script>
 {
 // Mapa con MapLibre GL JS (github.com/maplibre/maplibre-gl-js). Plano esquemático en coordenadas locales, sin mapa base externo.
