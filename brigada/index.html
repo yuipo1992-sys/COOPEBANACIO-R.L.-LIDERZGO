@@ -63,16 +63,14 @@ button{cursor:pointer}:focus-visible{outline:3px solid #6aa7ff;outline-offset:2p
   <div class="lg-form">
     <form id="lgF" class="lg-card" autocomplete="off">
       <h2 id="lgT">Ingresar</h2>
-      <p class="muted" style="margin:2px 0 6px">Use su correo de la cooperativa.</p>
+      <p class="muted" style="margin:2px 0 6px">Escriba su correo de la cooperativa y una contraseña. Si es su primera vez, la cuenta se crea con esa contraseña.</p>
       <label class="f" for="lgE">Correo institucional</label>
       <div class="inp"><i data-lucide="mail"></i><input type="email" id="lgE" placeholder="nombre@coopebanacio.fi.cr" autocomplete="email"></div>
       <label class="f" for="lgP">Contraseña</label>
       <div class="inp"><i data-lucide="key-round"></i><input type="password" id="lgP" placeholder="Mínimo 8 caracteres" autocomplete="current-password"></div>
       <div class="lg-row"><label><input type="checkbox" checked> Recordarme</label><button class="lnk sm" type="button">¿Olvidó su contraseña?</button></div>
       <button class="btn pri" type="submit" id="lgB" style="width:100%"><i data-lucide="log-in"></i> Entrar</button>
-      <div class="lg-or"><span>o</span></div>
-      <button class="btn" type="button" id="lgM" style="width:100%"><i data-lucide="send"></i> Recibir enlace en mi correo</button>
-      <button class="lnk" type="button" id="lgS">¿Primera vez? Crear cuenta</button>
+      
     </form>
     <button class="lg-sos" id="sosBtn" type="button" aria-haspopup="dialog"><span class="fi"><i data-lucide="siren"></i></span><div><b>Emergencia</b><small>Llamar al 911 o avisar a la brigada sin ingresar</small></div><i data-lucide="chevron-right" class="chv"></i></button>
     <p class="lg-note"><i data-lucide="lock"></i> Solo para personal de COOPEBANACIO R.L. Sus datos se usan únicamente para atender emergencias.</p>
@@ -351,25 +349,25 @@ $('#iCap').innerHTML=CAP.map(c=>`<label><input type="checkbox" value="${c}"> ${c
 // ===== Ingreso =====
 const L=$('#login');let reg=false;
 const lgMsg=(t,ok)=>{let p=$('#lgMsg');if(!p){p=document.createElement('p');p.id='lgMsg';p.className='lg-msg';$('#lgF').insertBefore(p,$('#lgB'))}p.textContent=t;p.className='lg-msg'+(ok?' ok':'');p.hidden=!t};
-const setReg=v=>{reg=v;$('#lgT').textContent=v?'Crear cuenta':'Ingresar';$('#lgB').lastChild.textContent=v?' Crear cuenta':' Entrar';$('#lgS').textContent=v?'Ya tengo cuenta':'¿Primera vez? Crear cuenta';lgMsg('')};
-$('#lgS').onclick=()=>setReg(!reg);
+
 const mailOk=m=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)&&m.endsWith(DOM);
 $('#lgF').onsubmit=async e=>{e.preventDefault();const m=$('#lgE').value.trim().toLowerCase(),pw=$('#lgP').value;
  if(!mailOk(m)){lgMsg('Use su correo institucional ('+DOM+').');return}
  if(pw.length<8){lgMsg('La contraseña debe tener al menos 8 caracteres.');return}
- const b=$('#lgB');b.disabled=true;
+ const b=$('#lgB');b.disabled=true;lgMsg('');
  try{
-  if(reg){const {data,error}=await sb.auth.signUp({email:m,password:pw,options:{emailRedirectTo:location.origin}});
-   if(error)throw error;
-   if(!data.session){lgMsg('Cuenta creada. Revise su correo y abra el enlace de confirmación; luego ingrese aquí.',true);setTimeout(()=>{reg=true;setReg(false);lgMsg('Cuenta creada. Confirme su correo y luego ingrese.',true)},50)}}
-  else{const {error}=await sb.auth.signInWithPassword({email:m,password:pw});if(error)throw error}
- }catch(err){const t=String(err.message||'');
-  lgMsg(/Invalid login/i.test(t)?'Correo o contraseña incorrectos.':/not confirmed/i.test(t)?'Debe confirmar su correo antes de ingresar. Revise su bandeja de entrada.':/already registered/i.test(t)?'Ese correo ya tiene cuenta. Use «Ya tengo cuenta».':/rate|too many/i.test(t)?'Demasiados intentos. Espere unos minutos.':'No se pudo ingresar: '+t)}
+  let r=await sb.auth.signInWithPassword({email:m,password:pw});
+  if(!r.error)return;
+  if(/not confirmed/i.test(r.error.message)){lgMsg('Su cuenta está pendiente de confirmar. Abra el enlace que le llegó al correo.');return}
+  if(!/Invalid login/i.test(r.error.message))throw r.error;
+  // Primera vez: crear la cuenta con esa contraseña
+  const s2=await sb.auth.signUp({email:m,password:pw,options:{emailRedirectTo:location.origin}});
+  if(s2.error){if(/already registered|already exists/i.test(s2.error.message)){lgMsg('Contraseña incorrecta. Si no la recuerda, toque «¿Olvidó su contraseña?».');return}throw s2.error}
+  if(s2.data&&s2.data.session)return; // cuenta creada e ingreso directo
+  if(s2.data&&s2.data.user&&(!s2.data.user.identities||!s2.data.user.identities.length)){lgMsg('Contraseña incorrecta. Si no la recuerda, toque «¿Olvidó su contraseña?».');return}
+  lgMsg('Cuenta creada. Le enviamos un correo para confirmarla; ábralo y luego ingrese aquí.',true)
+ }catch(err){const t=String(err.message||'');lgMsg(/rate|too many|seconds/i.test(t)?'Demasiados intentos. Espere unos minutos.':'No se pudo ingresar: '+t)}
  finally{b.disabled=false}};
-$('#lgM').onclick=async()=>{const m=$('#lgE').value.trim().toLowerCase();
- if(!mailOk(m)){lgMsg('Escriba arriba su correo institucional y toque de nuevo.');$('#lgE').focus();return}
- const {error}=await sb.auth.signInWithOtp({email:m,options:{emailRedirectTo:location.origin}});
- if(error)lgMsg(/rate|seconds/i.test(error.message)?'Espere un momento antes de pedir otro enlace.':'No se pudo enviar el enlace: '+error.message);else lgMsg('Le enviamos un enlace a su correo. Ábralo desde este mismo dispositivo.',true)};
 document.querySelector('.lg-row .lnk.sm').onclick=async()=>{const m=$('#lgE').value.trim().toLowerCase();
  if(!mailOk(m)){lgMsg('Escriba arriba su correo institucional y toque de nuevo «¿Olvidó su contraseña?».');$('#lgE').focus();return}
  const {error}=await sb.auth.resetPasswordForEmail(m,{redirectTo:location.origin});
@@ -396,6 +394,7 @@ async function onLogin(){
    const {data,error}=await sb.from('perfiles').insert({id:user.id,email:user.email.toLowerCase(),nombre:nm}).select().single();if(error)throw error;me=data;me._nuevo=true}
   const {data:s}=await sb.from('salud').select('*').eq('user_id',user.id).maybeSingle();meSalud=s;
   paintWho();fillForm();
+  if(!isBrig){const {data:of}=await sb.from('brigadistas_oficiales').select('verificado').eq('email',user.email.toLowerCase()).maybeSingle();if(of&&!of.verificado)setTimeout(()=>toast('Su acceso de brigadista está pendiente: otro brigadista debe verificarlo en la app'),1500)}
   if(window.__brLeave)window.__brLeave();else L.hidden=true;
   toast(isBrig?`Bienvenido(a): ingresó como brigadista`:'Bienvenido(a)');
   await loadEmer();subscribe();
@@ -465,7 +464,7 @@ async function loadBrig(){if(!isBrig)return;
  const [a,b,c,d]=await Promise.all([sb.from('perfiles').select('*').order('nombre'),sb.from('brigadistas_oficiales').select('*').order('nombre'),sb.from('capacitaciones').select('*'),sb.from('accesos').select('*').order('created_at',{ascending:false}).limit(60)]);
  if(a.error||b.error)return fail(a.error||b.error);
  OFICIAL=b.data||[];CAPS=c.data||[];LOGS=d.data||[];
- const of=new Set(OFICIAL.map(o=>o.email));
+ const of=new Set(OFICIAL.filter(o=>o.verificado).map(o=>o.email));
  P=(a.data||[]).map(r=>({id:r.id,n:r.nombre,mail:r.email,area:r.area||'Por confirmar',piso:r.piso||'Por confirmar',modo:r.modalidad||'Presencial',ev:r.apoyo_evacuar||'',cn:r.contacto_nombre||'',cp:r.contacto_parentesco||'',ct:r.contacto_tel||'',salud:r.consent_salud,lleno:r.consent_general,rol:of.has(r.email)?'brigadista':'colaborador',
   caps:CAPS.filter(x=>x.user_id===r.id).map(x=>({id:x.id,c:x.curso,vence:x.vence})),decl:r.capacitaciones||[],interes:!!r.interes_brigada,rev:r.revisado_at,yo:r.id===user.id,est:'none',loc:'',locd:''}));
  applyRep()}
@@ -478,8 +477,8 @@ function renderBrig(){const b=$('#brigBox');
  const old=P.filter(p=>p.rev&&daysTo(p.rev)<-365);
  b.innerHTML=`<div class="stats"><div class="stat"><i data-lucide="users"></i><div class="big">${tot}</div><span>personas registradas</span></div><div class="stat"><i data-lucide="heart-pulse"></i><div class="big">${sal}</div><span>con ficha de salud</span></div><div class="stat warn"><i data-lucide="accessibility"></i><div class="big" style="color:var(--amber)">${ap}</div><span>requieren apoyo para evacuar</span></div></div>
  <div class="card"><div class="ih"><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="shield-plus"></i></span>Brigadistas oficiales</h3><span class="tag">${OFICIAL.length}</span></div>
-  <p class="muted" style="margin:4px 0 6px">Quien ingrese con uno de estos correos entra como brigadista.</p>
-  <ul class="plist">${OFICIAL.map(o=>{const p=P.find(x=>x.mail===o.email);return `<li><div class="av">${esc(ini(o.nombre))}</div><div class="nm"><b>${esc(o.nombre)}</b><span class="muted">${esc(o.email)}</span></div>${p&&p.lleno?'<span class="tag ok"><i data-lucide="circle-check"></i>Registrado</span>':'<span class="tag warn"><i data-lucide="clock"></i>Ficha pendiente</span>'}<button class="iconbtn" data-rmo="${esc(o.email)}" aria-label="Quitar a ${esc(o.nombre)} de la lista"><i data-lucide="x"></i></button></li>`}).join('')}</ul>
+  <p class="muted" style="margin:4px 0 6px">Para tener acceso de brigadista, cada persona de la lista se registra y otro brigadista la verifica en persona con el botón «Verificar».</p>
+  <ul class="plist">${OFICIAL.map(o=>{const p=P.find(x=>x.mail===o.email);return `<li><div class="av">${esc(ini(o.nombre))}</div><div class="nm"><b>${esc(o.nombre)}</b><span class="muted">${esc(o.email)}</span></div>${!o.verificado?(p?`<button class="iconbtn" data-ver="${esc(o.email)}"><i data-lucide="user-check"></i>Verificar</button>`:'<span class="tag warn"><i data-lucide="clock"></i>Sin registrarse</span>'):p&&p.lleno?'<span class="tag ok"><i data-lucide="circle-check"></i>Verificado</span>':'<span class="tag warn"><i data-lucide="clock"></i>Ficha pendiente</span>'}<button class="iconbtn" data-rmo="${esc(o.email)}" aria-label="Quitar a ${esc(o.nombre)} de la lista"><i data-lucide="x"></i></button></li>`}).join('')}</ul>
   <form class="search" id="addO" style="margin:10px 0 0"><div class="inp" style="flex:1 1 220px"><i data-lucide="mail"></i><input type="email" id="oMail" placeholder="correo${DOM}" aria-label="Correo del nuevo brigadista"></div><input type="text" id="oName" placeholder="Nombre" aria-label="Nombre del nuevo brigadista" style="flex:1 1 160px"><button class="btn" type="submit"><i data-lucide="plus"></i> Agregar</button></form></div>
  <div class="card"><div class="ih"><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="building-2"></i></span>Cobertura por piso</h3>${sinB?`<span class="tag red"><i data-lucide="circle-alert"></i>${sinB} ${sinB>1?'pisos':'piso'} sin brigadista</span>`:'<span class="tag ok"><i data-lucide="circle-check"></i>Todos cubiertos</span>'}</div>
   <div class="covl">${cov.slice().reverse().map(c=>`<div class="cov"><span class="cov-p">Piso ${c.n}</span><div class="cov-b">${c.bs.length?c.bs.map(p=>`<span class="chipn">${esc(ini(p.n))}<small>${esc(p.n.split(' ')[0])}</small></span>`).join(''):'<span class="muted">Sin brigadista asignado</span>'}</div><span class="tag ${c.bs.length?'ok':'red'}">${c.bs.length}</span></div>`).join('')}</div>
@@ -493,6 +492,9 @@ function renderBrig(){const b=$('#brigBox');
  <div class="card"><h3 class="sh"><span class="ib"><i data-lucide="printer"></i></span>Lista de respaldo</h3><p class="muted" style="margin-top:-4px">Copia la lista del personal para imprimirla por si falla la conexión. Incluye piso, rol, apoyo para evacuar y contacto de emergencia. No incluye datos de salud.</p><button class="btn" id="exp" style="width:100%"><i data-lucide="copy"></i> Copiar lista</button></div>
  <div class="card"><h3 class="sh"><span class="ib"><i data-lucide="history"></i></span>Registro de accesos y cambios</h3><div class="muted" style="font-size:13.5px">${LOGS.length?LOGS.map(l=>`${esc(fDT(l.created_at))} · ${esc(l.actor_email||'')} · ${esc(l.accion)}`).join('<br>'):'Aún no hay consultas ni cambios.'}</div></div>`;
  $('#fl').value=fl;$('#q').oninput=e=>{q=e.target.value;list()};$('#fl').onchange=e=>{fl=e.target.value;list()};list();
+ b.querySelectorAll('[data-ver]').forEach(x=>x.onclick=async()=>{const m=x.dataset.ver,o=OFICIAL.find(y=>y.email===m);
+  if(x.dataset.ok!=='1'){x.dataset.ok='1';x.innerHTML='¿Confirmó en persona que es '+esc(o.nombre.split(' ')[0])+'? Toque de nuevo';return}
+  const {error}=await sb.from('brigadistas_oficiales').update({verificado:true}).eq('email',m);if(error)return fail(error,'No se pudo verificar');toast(o.nombre+' ya tiene acceso de brigadista');await loadBrig();renderBrig()});
  b.querySelectorAll('[data-rmo]').forEach(x=>x.onclick=async()=>{const m=x.dataset.rmo;if(m===user.email.toLowerCase()&&!confirmSelf())return;
   const {error}=await sb.from('brigadistas_oficiales').delete().eq('email',m);if(error)return fail(error,/al menos/.test(error.message)?'Debe quedar al menos un brigadista':'No se pudo quitar');toast('Quitado de la lista oficial');await loadBrig();renderBrig()});
  $('#addO').onsubmit=async e=>{e.preventDefault();const m=$('#oMail').value.trim().toLowerCase(),n=$('#oName').value.trim();
