@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#16a34a">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Brigada">
 <title>Brigada de Emergencias · COOPEBANACIO</title>
 <meta name="claude:search" content="App móvil para la brigada de emergencias de oficina. Cada colaborador llena su ficha con consentimiento, ve un carné de emergencia con QR y reporta si está a salvo; los brigadistas ven el panel de personas, fichas médicas, un pase de lista en vivo durante una evacuación y un registro de atenciones con revaloraciones y cierre del incidente. Abre con una pantalla de ingreso azul marino con texturas, íconos de línea y formas orgánicas verdes. Se parece a una app de seguridad corporativa o de control de evacuación.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -269,6 +276,7 @@ details.p li{margin-bottom:6px}
 </style>
 <!-- EMERGENCIA -->
 <section class="view" id="v-emer">
+  <div id="notifBox"></div>
   <div id="emerBox"></div>
   <div class="card" id="mapCard"><h3 class="sh"><span class="ib"><i data-lucide="map"></i></span>Plano de evacuación</h3><p class="muted" style="margin:0">Pendiente: se agregará con los planos oficiales de evacuación de los 5 pisos.</p><div id="map" hidden></div><span id="mapSt" hidden></span><span id="lgPeople" hidden></span></div>
   <div id="incBox"></div>
@@ -372,7 +380,7 @@ document.querySelector('.lg-row .lnk.sm').onclick=async()=>{const m=$('#lgE').va
  if(!mailOk(m)){lgMsg('Escriba arriba su correo institucional y toque de nuevo «¿Olvidó su contraseña?».');$('#lgE').focus();return}
  const {error}=await sb.auth.resetPasswordForEmail(m,{redirectTo:location.origin});
  if(error)lgMsg('No se pudo enviar el correo: '+error.message);else lgMsg('Le enviamos un correo para crear una nueva contraseña.',true)};
-$('#out').addEventListener('click',async()=>{await sb.auth.signOut();});
+$('#out').addEventListener('click',async()=>{try{const sub=await getSub();if(sub&&user)await sb.from('push_subs').delete().eq('endpoint',sub.endpoint)}catch(e){}await sb.auth.signOut();});
 
 // Nueva contraseña tras el enlace de recuperación
 function askNewPassword(){const d=$('#dlg');d.innerHTML=`<div class="dh"><h2 style="font-size:20px">Nueva contraseña</h2></div><div class="db"><label class="f" for="np">Escriba su nueva contraseña (mínimo 8 caracteres)</label><input type="password" id="np" autocomplete="new-password"><button class="btn pri" id="npS" style="width:100%;margin-top:12px">Guardar contraseña</button></div>`;
@@ -400,10 +408,48 @@ async function onLogin(){
   await loadEmer();subscribe();
   if(isBrig){await loadBrig();await loadInc();await loadAvisos()}
   go(me._nuevo||!me.consent_general?'ficha':(emer?'emer':'carne'));
+  paintNotif().then(st=>{if(st==='inactivo'||st==='ios')setTimeout(()=>toast('Active las notificaciones en la pestaña Emergencia'),2800)});
  }catch(err){fail(err,'No se pudo cargar su información: '+(err.message||''))}}
-function onLogout(){me=null;meSalud=null;isBrig=false;role='col';P=[];OFICIAL=[];emer=null;REP=new Map();if(chan){sb.removeChannel(chan);chan=null}
+function onLogout(){if($('#notifBox'))$('#notifBox').innerHTML='';me=null;meSalud=null;isBrig=false;role='col';P=[];OFICIAL=[];emer=null;REP=new Map();if(chan){sb.removeChannel(chan);chan=null}
  clearInterval(tick);$('#alertbar').classList.remove('on');L.hidden=false;$('#lgP').value='';lgMsg('');go('ficha')}
 function paintWho(){const w=$('#whoB');if(!w)return;w.innerHTML=`<span class="who-n">${esc(me.nombre)}</span><span class="tag ${isBrig?'ok':''}">${isBrig?'<i data-lucide="shield-plus"></i>Brigadista':'Colaborador'}</span>`}
+
+
+// ===== Notificaciones al celular (Web Push) =====
+const VAPID='BHtzruiwR6Rtu1U4JH014vseLFbKt8_SpxLLXdfhUr4wGdFTgZH0Q9CODvFSbOvOwXxlJ1F3iKOqdqHB91luiZ0';
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let swReg=null;
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').then(r=>{swReg=r;paintNotif()}).catch(e=>console.warn('sw',e))}
+const b64=x=>{const p='='.repeat((4-x.length%4)%4),raw=atob((x+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)))};
+async function getSub(){if(!('serviceWorker' in navigator))return null;const r=swReg||await navigator.serviceWorker.ready;return r.pushManager?r.pushManager.getSubscription():null}
+async function notifState(){
+ if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return isIOS&&!standalone?'ios':'nosoporte';
+ if(Notification.permission==='denied')return 'bloqueado';
+ const sub=await getSub();return sub&&Notification.permission==='granted'?'activo':'inactivo'}
+async function saveSub(sub){const j=sub.toJSON();await sb.from('push_subs').delete().eq('endpoint',j.endpoint);
+ const {error}=await sb.from('push_subs').insert({user_id:user.id,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth});
+ if(error&&!/duplicate/.test(error.message))throw error}
+async function activarNotif(){
+ try{const perm=await Notification.requestPermission();if(perm!=='granted'){toast('No se dio permiso para las notificaciones');paintNotif();return}
+  const r=swReg||await navigator.serviceWorker.ready;let sub=await r.pushManager.getSubscription();
+  if(!sub)sub=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(VAPID)});
+  await saveSub(sub);toast('Notificaciones activadas en este celular')}
+ catch(e){fail(e,'No se pudieron activar las notificaciones: '+(e.message||''))}
+ paintNotif()}
+async function desactivarNotif(){try{const sub=await getSub();if(sub){await sb.from('push_subs').delete().eq('endpoint',sub.endpoint);await sub.unsubscribe()}toast('Notificaciones desactivadas')}catch(e){fail(e)}paintNotif()}
+async function paintNotif(){const b=$('#notifBox');if(!b)return;if(!user){b.innerHTML='';return}
+ const st=await notifState();
+ const T={
+  activo:`<div class="card nf ok"><span class="nf-i"><i data-lucide="bell-ring"></i></span><div class="nf-t"><b>Notificaciones activadas</b><small>Este celular recibirá las alertas${isBrig?' y los avisos de emergencia':''} aunque la app esté cerrada.</small></div><button class="iconbtn" id="nfOff">Desactivar</button></div>`,
+  inactivo:`<div class="card nf"><span class="nf-i"><i data-lucide="bell"></i></span><div class="nf-t"><b>Active las notificaciones</b><small>Para recibir las alertas de emergencia${isBrig?' y los avisos':''} aunque la app esté cerrada.</small></div><button class="btn pri" id="nfOn"><i data-lucide="bell-ring"></i> Activar</button></div>`,
+  bloqueado:`<div class="card nf warn"><span class="nf-i"><i data-lucide="bell-off"></i></span><div class="nf-t"><b>Notificaciones bloqueadas</b><small>Se bloquearon en este navegador. Toque el candado junto a la dirección, en «Notificaciones» elija «Permitir» y vuelva a abrir la app.</small></div></div>`,
+  ios:`<div class="card nf"><span class="nf-i"><i data-lucide="smartphone"></i></span><div class="nf-t"><b>En iPhone, primero agregue la app al inicio</b><small>En Safari toque <b>Compartir</b> → <b>Agregar a inicio</b>. Abra la app desde ese ícono y aquí aparecerá el botón para activar las notificaciones.</small></div></div>`,
+  nosoporte:`<div class="card nf warn"><span class="nf-i"><i data-lucide="bell-off"></i></span><div class="nf-t"><b>Este navegador no admite notificaciones</b><small>Use Chrome en Android, o en iPhone agregue la app al inicio desde Safari.</small></div></div>`};
+ b.innerHTML=T[st]||'';
+ if($('#nfOn'))$('#nfOn').onclick=activarNotif;if($('#nfOff'))$('#nfOff').onclick=desactivarNotif;
+ if(st==='activo'){const sub=await getSub();if(sub)saveSub(sub).catch(()=>{})}
+ return st}
 
 // ===== Navegación =====
 function go(v){document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
@@ -1306,6 +1352,15 @@ input[type=text],input[type=tel],input[type=email],input[type=password],input[ty
  .lg-sos{max-width:none}
 }
 @media(min-width:1440px){main{max-width:1280px}}
+</style>
+<style>
+.nf{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.nf-i{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--soft);flex:none}
+.nf.ok .nf-i{background:light-dark(#f0fdf4,#052e16);color:light-dark(#15803d,#4ade80)}
+.nf.warn .nf-i{background:light-dark(#fffbeb,#451a03);color:light-dark(#b45309,#fbbf24)}
+.nf-t{flex:1 1 220px}.nf-t b{display:block;font-size:15px}.nf-t small{display:block;color:var(--mut);font-size:13.5px;line-height:1.45}
+.nf .btn.pri{width:auto}
+@media(min-width:1024px){#v-emer>#notifBox{grid-column:1/-1;grid-row:auto}#v-emer>#emerBox{grid-row:2/span 5}}
 </style>
 </body>
 </html>
