@@ -1,0 +1,1279 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brigada de Emergencias · COOPEBANACIO</title>
+<meta name="claude:search" content="App móvil para la brigada de emergencias de oficina. Cada colaborador llena su ficha con consentimiento, ve un carné de emergencia con QR y reporta si está a salvo; los brigadistas ven el panel de personas, fichas médicas, un pase de lista en vivo durante una evacuación y un registro de atenciones con revaloraciones y cierre del incidente. Abre con una pantalla de ingreso azul marino con texturas, íconos de línea y formas orgánicas verdes. Se parece a una app de seguridad corporativa o de control de evacuación.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter+Tight:wght@500;600&family=Geist:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, direct, signage-like — an emergency tool people trust in 3 seconds
+   IDEA: the green evacuation sign + a brigade's clipboard roll call
+   PICTURE: the app itself; the live roll-call ring when an emergency is active
+   COLOUR and TYPE: institutional navy #002060, brand green #4CAF2A for "a salvo", alarm red #D7261E; Archivo + Inter
+   LAYOUT: one phone-width column, top role switch, bottom tab bar */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f6,#0c1220);--card:light-dark(#fff,#162038);--ink:light-dark(#0f1a2e,#eef2fa);--mut:light-dark(#5a6478,#9aa6be);--line:light-dark(#dde2ec,#26324e);--navy:#002060;--green:#3f9e22;--red:#D7261E;--amber:#b45309;--soft:light-dark(#f4f6fa,#1c2742)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:Archivo,Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}:focus-visible{outline:3px solid #6aa7ff;outline-offset:2px}
+.app{max-width:560px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;background:var(--bg)}
+.muted{color:var(--mut);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="app">
+
+<style>
+.top{background:var(--navy);color:#fff;padding:14px 16px 12px;position:sticky;top:0;z-index:5}
+.top .row{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.sign{display:flex;align-items:center;gap:10px}
+.sign svg{flex:none}
+.top h1{font-size:19px}
+.top small{display:block;font-size:13px;opacity:.8}
+.role{display:flex;background:rgba(255,255,255,.12);border-radius:999px;padding:3px}
+.role button{border:0;background:none;color:#fff;padding:8px 12px;border-radius:999px;font-size:14px;min-height:36px}
+.role button[aria-pressed=true]{background:#fff;color:var(--navy);font-weight:600}
+.demo{margin-top:8px;font-size:13px;background:rgba(255,255,255,.1);border-radius:8px;padding:6px 10px}
+.alertbar{display:none;background:var(--red);color:#fff;padding:10px 16px;font-weight:600;align-items:center;gap:10px;justify-content:space-between}
+.alertbar.on{display:flex}
+.pulse{width:10px;height:10px;border-radius:50%;background:#fff;animation:p 1s infinite;flex:none}
+@keyframes p{50%{opacity:.25}}
+</style>
+<section id="login" class="login" aria-label="Ingreso">
+  <div class="lg-art"><div class="aur"></div><div class="spot"></div>
+    <div class="lg-brand"><svg width="48" height="48" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#3f9e22"/><circle cx="21" cy="9" r="3.2" fill="#fff"/><path d="M19 13l-5 6 4 2-3 9M19 13l4 6 5 1M18 21l6 3 1 7" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>Brigada de Emergencias</b><span>COOPEBANACIO R.L.</span></div></div>
+    <div class="orbit" aria-hidden="true">
+      <svg class="beams" viewBox="0 0 240 240"><circle class="ring" cx="120" cy="120" r="62"/><circle class="ring" cx="120" cy="120" r="104"/><path class="bm-b" d="M120 120 l0 -62"/><path class="bm" style="animation-delay:0.0s" d="M120 120 l0 -62"/><path class="bm-b" d="M120 120 l62 0"/><path class="bm" style="animation-delay:0.45s" d="M120 120 l62 0"/><path class="bm-b" d="M120 120 l0 62"/><path class="bm" style="animation-delay:0.9s" d="M120 120 l0 62"/><path class="bm-b" d="M120 120 l-62 0"/><path class="bm" style="animation-delay:1.35s" d="M120 120 l-62 0"/></svg>
+      <div class="core"><svg width="54" height="54" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#16a34a"/><circle cx="21" cy="9" r="3.2" fill="#fff"/><path d="M19 13l-5 6 4 2-3 9M19 13l4 6 5 1M18 21l6 3 1 7" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <span class="node" style="--x:0px;--y:-62px"><i data-lucide="siren"></i></span><span class="node" style="--x:62px;--y:0px"><i data-lucide="heart-pulse"></i></span><span class="node" style="--x:0px;--y:62px"><i data-lucide="flame"></i></span><span class="node" style="--x:-62px;--y:0px"><i data-lucide="map-pin"></i></span>
+      <div class="spin"><span class="sat" style="--a:0deg"><span><i data-lucide="users"></i></span></span><span class="sat" style="--a:72deg"><span><i data-lucide="stethoscope"></i></span></span><span class="sat" style="--a:144deg"><span><i data-lucide="phone-call"></i></span></span><span class="sat" style="--a:216deg"><span><i data-lucide="shield-check"></i></span></span><span class="sat" style="--a:288deg"><span><i data-lucide="door-open"></i></span></span></div>
+    </div>
+    <ul class="lg-feat">
+      <li><span class="fi"><i data-lucide="clipboard-list"></i></span><div><b>Ficha de emergencia</b><small>Sus datos, con su consentimiento</small></div></li>
+      <li><span class="fi"><i data-lucide="list-checks"></i></span><div><b>Pase de lista en vivo</b><small>Quién está a salvo y dónde</small></div></li>
+      <li><span class="fi"><i data-lucide="stethoscope"></i></span><div><b>Registro de atenciones</b><small>Valoración, seguimiento y cierre</small></div></li>
+    </ul>
+  </div>
+  <div class="lg-form">
+    <form id="lgF" class="lg-card" autocomplete="off">
+      <h2 id="lgT">Ingresar</h2>
+      <p class="muted" style="margin:2px 0 6px">Use su correo de la cooperativa.</p>
+      <label class="f" for="lgE">Correo institucional</label>
+      <div class="inp"><i data-lucide="mail"></i><input type="email" id="lgE" placeholder="nombre@coopebanacio.fi.cr" autocomplete="email"></div>
+      <label class="f" for="lgP">Contraseña</label>
+      <div class="inp"><i data-lucide="key-round"></i><input type="password" id="lgP" placeholder="Mínimo 8 caracteres" autocomplete="current-password"></div>
+      <div class="lg-row"><label><input type="checkbox" checked> Recordarme</label><button class="lnk sm" type="button">¿Olvidó su contraseña?</button></div>
+      <button class="btn pri" type="submit" id="lgB" style="width:100%"><i data-lucide="log-in"></i> Entrar</button>
+      <div class="lg-or"><span>o</span></div>
+      <button class="btn" type="button" id="lgM" style="width:100%"><i data-lucide="send"></i> Recibir enlace en mi correo</button>
+      <button class="lnk" type="button" id="lgS">¿Primera vez? Crear cuenta</button>
+    </form>
+    <button class="lg-sos" id="sosBtn" type="button" aria-haspopup="dialog"><span class="fi"><i data-lucide="siren"></i></span><div><b>Emergencia</b><small>Llamar al 911 o avisar a la brigada sin ingresar</small></div><i data-lucide="chevron-right" class="chv"></i></button>
+    <p class="lg-note"><i data-lucide="lock"></i> Solo para personal de COOPEBANACIO R.L. Sus datos se usan únicamente para atender emergencias.</p>
+  </div>
+</section>
+<header class="top">
+  <div class="row">
+    <div class="sign">
+      <svg width="40" height="40" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#3f9e22"/><circle cx="21" cy="9" r="3.2" fill="#fff"/><path d="M19 13l-5 6 4 2-3 9M19 13l4 6 5 1M18 21l6 3 1 7" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><h1>Brigada de Emergencias</h1><small>COOPEBANACIO R.L.</small></div>
+    </div>
+    <div class="hdr-r">
+      <div class="whoB" id="whoB"></div>
+      <button class="out" id="out" aria-label="Salir"><i data-lucide="log-out"></i></button>
+    </div>
+  </div>
+  
+</header>
+<div class="alertbar" id="alertbar"><span style="display:flex;gap:10px;align-items:center"><span class="pulse"></span><i data-lucide="siren"></i><span id="alertTxt">Emergencia activa</span></span><span style="display:flex;gap:6px;align-items:center"><i data-lucide="timer"></i><span id="alertTime" style="font-variant-numeric:tabular-nums">00:00</span></span></div>
+
+<style>
+main{flex:1;padding:16px 16px 100px}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+.card h2{font-size:21px;margin-bottom:6px}
+.card h3{font-size:17px;margin-bottom:10px}
+label.f{display:block;font-size:14px;font-weight:600;margin:12px 0 5px}
+input[type=text],input[type=tel],select,textarea{width:100%;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft);min-height:44px}
+textarea{min-height:70px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:14px;background:var(--soft);min-height:40px;cursor:pointer}
+.chips input{accent-color:var(--navy);width:18px;height:18px}
+.yn{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.yn button,.btn{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px;min-height:48px;font-weight:600}
+.yn button[aria-pressed=true].si{background:var(--green);color:#fff;border-color:var(--green)}
+.yn button[aria-pressed=true].no{background:#5a6478;color:#fff;border-color:#5a6478}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy);width:100%}
+.btn.red{background:var(--red);color:#fff;border-color:var(--red)}
+.btn.grn{background:var(--green);color:#fff;border-color:var(--green)}
+.consent{font-size:15px;line-height:1.55}
+.locked{opacity:.45;pointer-events:none}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:420px){.grid2{grid-template-columns:1fr}}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:90vw}
+.toast.on{opacity:1}
+</style>
+<main>
+
+<!-- MI FICHA -->
+<section class="view on" id="v-ficha">
+  <div class="card hero">
+    <span class="hero-ic"><i data-lucide="clipboard-list"></i></span>
+    <h2>Mi ficha de emergencia</h2>
+    <p class="muted">Esta información solo se usa para atender emergencias y evacuaciones. Puedes actualizarla o borrarla cuando quieras.</p>
+  </div>
+  <div class="card">
+    <h3 class="sh"><span class="ib"><i data-lucide="shield-check"></i></span>Consentimiento</h3>
+    <p class="consent">Autorizo a COOPEBANACIO R.L. a usar mis datos de contacto y ubicación <b>únicamente</b> para la atención de emergencias y evacuaciones.</p>
+    <div class="yn" data-k="c1"><button class="si" aria-pressed="false">Sí, autorizo</button><button class="no" aria-pressed="false">No</button></div>
+    <div id="c2wrap" class="locked">
+      <p class="consent" style="margin-top:16px">Autorizo además que mi información de salud sea consultada <b>solo por los brigadistas</b> durante una emergencia.</p>
+      <div class="yn" data-k="c2"><button class="si" aria-pressed="false">Sí, autorizo</button><button class="no" aria-pressed="false">No</button></div>
+    </div>
+    <p class="muted" id="noMsg" hidden style="margin-top:12px">Entendido. No se guarda ningún dato y esto no tiene ninguna consecuencia laboral.</p>
+  </div>
+
+  <form id="fForm" class="locked" autocomplete="off">
+    <div class="card">
+      <h3 class="sh"><span class="ib"><i data-lucide="user-round"></i></span>Datos generales</h3>
+      <label class="f" for="iNom">Nombre completo</label><input type="text" id="iNom" required>
+      <div class="grid2">
+        <div><label class="f" for="iArea">Área</label><select id="iArea"><option>Crédito</option><option>Captación</option><option>Contabilidad</option><option>Gerencia</option><option>Control Institucional</option><option>Servicio al Asociado</option><option>Tecnología</option></select></div>
+        <div><label class="f" for="iPiso">Ubicación del puesto</label><select id="iPiso"><option>Piso 1</option><option>Piso 2</option><option>Piso 3</option><option>Piso 4</option><option>Piso 5</option></select></div>
+      </div>
+      <div class="grid2">
+        <div><label class="f" for="iCel">Celular</label><input type="tel" id="iCel" inputmode="tel"></div>
+        <div><label class="f" for="iModo">Modalidad</label><select id="iModo"><option>Presencial</option><option>Mixta</option><option>Teletrabajo</option></select></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3 class="sh"><span class="ib"><i data-lucide="phone"></i></span>Contacto de emergencia</h3>
+      <label class="f" for="iCN">Nombre</label><input type="text" id="iCN">
+      <div class="grid2">
+        <div><label class="f" for="iCP">Parentesco</label><input type="text" id="iCP"></div>
+        <div><label class="f" for="iCT">Teléfono</label><input type="tel" id="iCT" inputmode="tel"></div>
+      </div>
+    </div>
+    <div class="card" id="saludCard">
+      <h3 class="sh"><span class="ib"><i data-lucide="heart-pulse"></i></span>Salud <span class="muted" style="font-weight:500;font-family:Inter">· todo opcional</span></h3>
+      <label class="f" for="iSan">Tipo de sangre</label>
+      <select id="iSan"><option>No sé</option><option>O+</option><option>O−</option><option>A+</option><option>A−</option><option>B+</option><option>B−</option><option>AB+</option><option>AB−</option></select>
+      <label class="f" for="iAl">Alergias</label><input type="text" id="iAl" placeholder="Ej.: penicilina, maní, picaduras">
+      <label class="f">Condiciones que la brigada debería conocer</label>
+      <div class="chips" id="iCond"></div>
+      <label class="f" for="iMed">Medicamentos de uso diario</label><input type="text" id="iMed">
+      <label class="f" for="iEv">¿Necesita apoyo para evacuar?</label>
+      <select id="iEv"><option>Ninguno</option><option>Movilidad</option><option>Visual</option><option>Auditiva</option><option>Otro</option></select>
+    </div>
+    <div class="card">
+      <h3 class="sh"><span class="ib"><i data-lucide="shield-plus"></i></span>Brigada</h3>
+      <label class="f">Capacitaciones que tengo</label>
+      <div class="chips" id="iCap"></div>
+      <div class="chips" style="margin-top:14px"><label><input type="checkbox" id="iInt"> Me interesa unirme a la brigada</label></div>
+    </div>
+    <div class="card">
+      <div class="chips"><label><input type="checkbox" id="iOk"> Confirmo que la información es correcta y la actualizaré si cambia</label></div>
+      <button class="btn pri" style="margin-top:14px" type="submit"><i data-lucide="save"></i> Guardar mi ficha</button>
+    </div>
+  </form>
+</section>
+
+<style>
+.carne{background:var(--navy);color:#fff;border-radius:20px;padding:20px;position:relative;overflow:hidden}
+.carne::after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:rgba(63,158,34,.35)}
+.carne .who{display:flex;gap:14px;align-items:center;position:relative;z-index:1}
+.av{width:56px;height:56px;border-radius:50%;background:#fff;color:var(--navy);display:grid;place-items:center;font:800 20px Archivo;flex:none}
+.carne h2{font-size:24px}
+.blood{font:800 44px/1 Archivo;color:#fff}
+.kv{display:grid;grid-template-columns:1fr auto;gap:16px;margin-top:18px;align-items:end;position:relative;z-index:1}
+.kv dl{margin:0;display:grid;gap:8px}
+.kv dt{font-size:12px;opacity:.75}.kv dd{margin:0;font-weight:600}
+.qr{background:#fff;border-radius:12px;padding:8px;width:116px}
+.empty{text-align:center;padding:30px 10px}
+</style>
+<!-- MI CARNE -->
+<section class="view" id="v-carne">
+  <div id="carneBox"></div>
+</section>
+
+<style>
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat .big{font-size:30px}
+.stat span{font-size:13px;color:var(--mut)}
+.search{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.search input{flex:1 1 200px}
+.search select{flex:0 1 160px}
+.plist{list-style:none;margin:0;padding:0}
+.plist li{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.plist li:last-child{border-bottom:0}
+.plist .av{width:40px;height:40px;font-size:15px;background:var(--soft);color:var(--ink)}
+.plist .nm{flex:1;min-width:0}
+.plist .nm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{font-size:12px;border-radius:999px;padding:3px 8px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+.tag.warn{background:#fcefdd;color:var(--amber);border-color:#f3d6ad}
+.tag.ok{background:#e3f4dc;color:#2a6d16;border-color:#c4e5b6}
+.tag.red{background:#fde4e2;color:#a01b15;border-color:#f6c3bf}
+.iconbtn{border:1px solid var(--line);background:var(--soft);border-radius:10px;min-height:40px;padding:0 12px;font-size:14px;font-weight:600}
+.lockmsg{text-align:center;padding:28px 12px}
+dialog{border:0;border-radius:18px;padding:0;max-width:min(520px,94vw);width:100%;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(5,10,25,.55)}
+.dh{background:var(--navy);color:#fff;padding:16px 18px}
+.db{padding:16px 18px}
+.db dl{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;margin:0}
+.db dt{color:var(--mut);font-size:14px}.db dd{margin:0;font-weight:600}
+.log{font-size:13px;color:var(--mut);margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+</style>
+<!-- BRIGADA -->
+<section class="view" id="v-brig">
+  <div id="brigBox"></div>
+</section>
+
+<style>
+.sos{display:grid;place-items:center;padding:10px 0 4px}
+.sosbtn{width:min(220px,60vw);aspect-ratio:1;border-radius:50%;border:10px solid #fde4e2;background:radial-gradient(circle at 35% 30%,#f0544b,#b71c15);color:#fff;font:800 24px/1.1 Archivo;box-shadow:0 14px 30px rgba(183,28,21,.35)}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.ring{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center}
+@media(max-width:420px){.ring{grid-template-columns:1fr;justify-items:center}}
+.ring svg{width:150px;height:150px}
+.me{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.rc li{cursor:default}
+.rc .st{display:flex;gap:6px}
+.rc .st button{border:1px solid var(--line);background:var(--soft);border-radius:10px;min-height:40px;min-width:44px;font-size:13px;font-weight:600;padding:0 8px}
+.rc .st button.a-ok[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.rc .st button.a-h[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red)}
+details.p{border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--card)}
+details.p summary{padding:14px;font-weight:600;cursor:pointer;min-height:48px}
+details.p ol{margin:0;padding:0 18px 14px 34px}
+details.p li{margin-bottom:6px}
+.dir li{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.dir{list-style:none;padding:0;margin:0}
+.dir a{font-weight:700;color:var(--red);text-decoration:none;white-space:nowrap}
+.ih{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.il .nm span{display:block}
+.incf{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:var(--soft)}
+.incf input,.incf select,.incf textarea{background:var(--card)}
+.req{color:var(--red)}
+.db dl.inc{grid-template-columns:1fr;gap:2px}
+.db dl.inc dt{margin-top:10px}
+.db dl.inc dd{font-weight:500}
+.rev{list-style:none;padding:0;margin:8px 0 0}
+.rev li{border-left:3px solid #0E7C86;padding:4px 0 4px 10px;margin-bottom:8px}
+.sep{border-top:1px solid var(--line);margin:16px 0 4px;padding-top:12px}
+.closed{background:var(--soft);border-radius:10px;padding:10px 12px;margin-top:12px;font-weight:600}
+</style>
+<!-- EMERGENCIA -->
+<section class="view" id="v-emer">
+  <div id="emerBox"></div>
+  <div class="card" id="mapCard">
+    <div class="ih"><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="map"></i></span>Mapa de evacuación</h3><span class="muted" id="mapSt"></span></div>
+    <div id="map" class="map" role="region" aria-label="Plano de evacuación"></div>
+    <div class="legend">
+      <span><b class="lg-l route"></b>Ruta de evacuación</span>
+      <span><b class="lg-d" style="background:#3f9e22"></b>Salida</span>
+      <span><b class="lg-d" style="background:#D7261E"></b>Extintor</span>
+      <span><b class="lg-d" style="background:#2563eb"></b>Botiquín</span>
+      <span id="lgPeople" hidden><b class="lg-d" style="background:#0f172a"></b>Persona reportada</span>
+    </div>
+    <p class="muted" style="margin:8px 0 0;font-size:13px">Plano ilustrativo: la ubicación de salidas, equipo y punto de reunión se reemplaza por el plano real del edificio.</p>
+  </div>
+  <div id="incBox"></div>
+  <div class="card">
+    <h3 class="sh"><span class="ib"><i data-lucide="book-open"></i></span>Protocolos</h3>
+    <p class="muted" style="margin-top:-4px">Pasos generales de referencia. Deben ajustarse al plan de emergencias del edificio.</p>
+    <div id="protos"></div>
+  </div>
+  <div class="card">
+    <h3 class="sh"><span class="ib"><i data-lucide="phone-call"></i></span>Directorio</h3>
+    <ul class="dir">
+      <li><span><i data-lucide="siren"></i> Emergencias (Costa Rica)</span><a href="tel:911">911</a></li>
+      <li><span><i data-lucide="shield-plus"></i> Brigada de emergencias</span><span class="muted">Por definir</span></li>
+      <li><span><i data-lucide="building-2"></i> Brigada del edificio (Banco Nacional)</span><span class="muted">Por definir</span></li>
+      <li><span><i data-lucide="map-pin"></i> Punto de reunión</span><span class="muted">Por definir</span></li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<style>
+nav.tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:560px;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:6}
+nav.tabs button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;padding:6px 2px;min-height:52px;border-radius:12px;color:var(--mut)}
+nav.tabs button[aria-current=page]{color:var(--navy);background:var(--soft);font-weight:600}
+:root[data-theme=dark] nav.tabs button[aria-current=page]{color:#9cc0ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) nav.tabs button[aria-current=page]{color:#9cc0ff}}
+nav.tabs button.sosT{color:var(--red)}
+nav.tabs svg{width:22px;height:22px}
+</style>
+<nav class="tabs" aria-label="Secciones">
+  <button data-v="ficha" aria-current="page"><i data-lucide="clipboard-list"></i>Mi ficha</button>
+  <button data-v="carne"><i data-lucide="id-card"></i>Mi carné</button>
+  <button data-v="brig"><i data-lucide="shield-plus"></i>Brigada</button>
+  <button data-v="emer" class="sosT"><i data-lucide="siren"></i>Emergencia</button>
+</nav>
+<dialog id="dlg"></dialog>
+<div class="toast" id="toast" role="status"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+{
+// ===== App real: datos en Supabase =====
+const SB_URL='https://tcjfyoichlqepjmdieab.supabase.co';
+const SB_KEY='sb_publishable_n1jbr1uTcIpuXf632AA_SA_noCBL0-6';
+const DOM='@coopebanacio.fi.cr';
+const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+window.__sb=sb;
+
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COND=['Diabetes','Hipertensión','Asma','Epilepsia','Condición cardíaca','Embarazo','Otra','Prefiero no indicar'];
+const CAP=['Primeros auxilios','RCP','Uso de extintores','Evacuación'];
+const LOCS=['Punto de reunión','Piso 1','Piso 2','Piso 3','Piso 4','Piso 5','Escaleras o ruta de evacuación','Fuera del edificio, en otro lugar','En casa (teletrabajo)'];
+const TYPES=['Sismo','Incendio','Emergencia médica','Evacuación general'];
+const PI={'Sismo':'activity','Incendio':'flame','Emergencia médica':'heart-pulse','Evacuación general':'door-open'};
+const TR=['No requerido','Sí — ambulancia','Sí — vehículo particular','Sí — por sus propios medios'];
+const pad=n=>String(n).padStart(2,'0');
+const hoy=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const ahora=()=>{const d=new Date();return `${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const fF=s=>{if(!s)return '—';const[y,m,d]=String(s).slice(0,10).split('-');return `${d}/${m}/${y}`};
+const fH=s=>{if(!s)return '—';let[h,m]=String(s).split(':').map(Number);const ap=h<12?'a.m.':'p.m.';h=h%12||12;return `${pad(h)}:${pad(m)} ${ap}`};
+const fDT=iso=>{if(!iso)return '—';const d=new Date(iso);return `${pad(d.getDate())}/${pad(d.getMonth()+1)} ${fH(pad(d.getHours())+':'+pad(d.getMinutes()))}`};
+const daysTo=iso=>Math.round((new Date(String(iso).slice(0,10)+'T12:00')-new Date(new Date().setHours(12,0,0,0)))/864e5);
+const ini=n=>String(n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)};
+const fail=(e,msg)=>{console.error(e);toast(msg||'No se pudo completar. Revise su conexión e intente de nuevo.')};
+
+// Estado
+let user=null,me=null,meSalud=null,isBrig=false,role='col';
+let P=[],OFICIAL=[],CAPS=[],LOGS=[],AVISOS=[],INC=[],emer=null,REP=new Map(),tick=null,incForm=false,q='',fl='todos',consent={c1:null,c2:null};
+window.__br={get P(){return P},get emer(){return emer?{t:emer.tipo}:null},get role(){return role}};
+
+$('#iCond').innerHTML=COND.map(c=>`<label><input type="checkbox" value="${c}"> ${c}</label>`).join('');
+$('#iCap').innerHTML=CAP.map(c=>`<label><input type="checkbox" value="${c}"> ${c}</label>`).join('');
+
+// ===== Ingreso =====
+const L=$('#login');let reg=false;
+const lgMsg=(t,ok)=>{let p=$('#lgMsg');if(!p){p=document.createElement('p');p.id='lgMsg';p.className='lg-msg';$('#lgF').insertBefore(p,$('#lgB'))}p.textContent=t;p.className='lg-msg'+(ok?' ok':'');p.hidden=!t};
+const setReg=v=>{reg=v;$('#lgT').textContent=v?'Crear cuenta':'Ingresar';$('#lgB').lastChild.textContent=v?' Crear cuenta':' Entrar';$('#lgS').textContent=v?'Ya tengo cuenta':'¿Primera vez? Crear cuenta';lgMsg('')};
+$('#lgS').onclick=()=>setReg(!reg);
+const mailOk=m=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)&&m.endsWith(DOM);
+$('#lgF').onsubmit=async e=>{e.preventDefault();const m=$('#lgE').value.trim().toLowerCase(),pw=$('#lgP').value;
+ if(!mailOk(m)){lgMsg('Use su correo institucional ('+DOM+').');return}
+ if(pw.length<8){lgMsg('La contraseña debe tener al menos 8 caracteres.');return}
+ const b=$('#lgB');b.disabled=true;
+ try{
+  if(reg){const {data,error}=await sb.auth.signUp({email:m,password:pw,options:{emailRedirectTo:location.origin}});
+   if(error)throw error;
+   if(!data.session){lgMsg('Cuenta creada. Revise su correo y abra el enlace de confirmación; luego ingrese aquí.',true);setTimeout(()=>{reg=true;setReg(false);lgMsg('Cuenta creada. Confirme su correo y luego ingrese.',true)},50)}}
+  else{const {error}=await sb.auth.signInWithPassword({email:m,password:pw});if(error)throw error}
+ }catch(err){const t=String(err.message||'');
+  lgMsg(/Invalid login/i.test(t)?'Correo o contraseña incorrectos.':/not confirmed/i.test(t)?'Debe confirmar su correo antes de ingresar. Revise su bandeja de entrada.':/already registered/i.test(t)?'Ese correo ya tiene cuenta. Use «Ya tengo cuenta».':/rate|too many/i.test(t)?'Demasiados intentos. Espere unos minutos.':'No se pudo ingresar: '+t)}
+ finally{b.disabled=false}};
+$('#lgM').onclick=async()=>{const m=$('#lgE').value.trim().toLowerCase();
+ if(!mailOk(m)){lgMsg('Escriba arriba su correo institucional y toque de nuevo.');$('#lgE').focus();return}
+ const {error}=await sb.auth.signInWithOtp({email:m,options:{emailRedirectTo:location.origin}});
+ if(error)lgMsg(/rate|seconds/i.test(error.message)?'Espere un momento antes de pedir otro enlace.':'No se pudo enviar el enlace: '+error.message);else lgMsg('Le enviamos un enlace a su correo. Ábralo desde este mismo dispositivo.',true)};
+document.querySelector('.lg-row .lnk.sm').onclick=async()=>{const m=$('#lgE').value.trim().toLowerCase();
+ if(!mailOk(m)){lgMsg('Escriba arriba su correo institucional y toque de nuevo «¿Olvidó su contraseña?».');$('#lgE').focus();return}
+ const {error}=await sb.auth.resetPasswordForEmail(m,{redirectTo:location.origin});
+ if(error)lgMsg('No se pudo enviar el correo: '+error.message);else lgMsg('Le enviamos un correo para crear una nueva contraseña.',true)};
+$('#out').addEventListener('click',async()=>{await sb.auth.signOut();});
+
+// Nueva contraseña tras el enlace de recuperación
+function askNewPassword(){const d=$('#dlg');d.innerHTML=`<div class="dh"><h2 style="font-size:20px">Nueva contraseña</h2></div><div class="db"><label class="f" for="np">Escriba su nueva contraseña (mínimo 8 caracteres)</label><input type="password" id="np" autocomplete="new-password"><button class="btn pri" id="npS" style="width:100%;margin-top:12px">Guardar contraseña</button></div>`;
+ d.showModal();$('#npS').onclick=async()=>{const v=$('#np').value;if(v.length<8){toast('Mínimo 8 caracteres');return}const {error}=await sb.auth.updateUser({password:v});if(error)fail(error,'No se pudo cambiar: '+error.message);else{toast('Contraseña actualizada');d.close()}}}
+
+sb.auth.onAuthStateChange((ev,session)=>{
+ if(ev==='PASSWORD_RECOVERY'){setTimeout(askNewPassword,300)}
+ const u=session&&session.user;
+ if(u&&(!user||user.id!==u.id)){user=u;setTimeout(onLogin,0)}
+ else if(!u&&user){user=null;onLogout()}});
+
+async function onLogin(){
+ if(!user.email.toLowerCase().endsWith(DOM)){toast('Solo se permiten correos de la cooperativa');await sb.auth.signOut();return}
+ try{
+  const [{data:bri},{data:per,error:e1}]=await Promise.all([sb.rpc('es_brigadista'),sb.from('perfiles').select('*').eq('id',user.id).maybeSingle()]);
+  if(e1)throw e1;
+  isBrig=!!bri;role=isBrig?'coo':'col';me=per;
+  if(!me){const nm=user.email.split('@')[0];
+   const {data,error}=await sb.from('perfiles').insert({id:user.id,email:user.email.toLowerCase(),nombre:nm}).select().single();if(error)throw error;me=data;me._nuevo=true}
+  const {data:s}=await sb.from('salud').select('*').eq('user_id',user.id).maybeSingle();meSalud=s;
+  paintWho();fillForm();
+  if(window.__brLeave)window.__brLeave();else L.hidden=true;
+  toast(isBrig?`Bienvenido(a): ingresó como brigadista`:'Bienvenido(a)');
+  await loadEmer();subscribe();
+  if(isBrig){await loadBrig();await loadInc();await loadAvisos()}
+  go(me._nuevo||!me.consent_general?'ficha':(emer?'emer':'carne'));
+ }catch(err){fail(err,'No se pudo cargar su información: '+(err.message||''))}}
+function onLogout(){me=null;meSalud=null;isBrig=false;role='col';P=[];OFICIAL=[];emer=null;REP=new Map();if(chan){sb.removeChannel(chan);chan=null}
+ clearInterval(tick);$('#alertbar').classList.remove('on');L.hidden=false;$('#lgP').value='';lgMsg('');go('ficha')}
+function paintWho(){const w=$('#whoB');if(!w)return;w.innerHTML=`<span class="who-n">${esc(me.nombre)}</span><span class="tag ${isBrig?'ok':''}">${isBrig?'<i data-lucide="shield-plus"></i>Brigadista':'Colaborador'}</span>`}
+
+// ===== Navegación =====
+function go(v){document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+ document.querySelectorAll('nav.tabs button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+ if(v==='carne')renderCarne();if(v==='brig')renderBrig();if(v==='emer')renderEmer();window.scrollTo(0,0)}
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.v));
+
+// ===== Mi ficha =====
+const setYN=(k,val)=>{consent[k]=val;document.querySelectorAll(`[data-k=${k}] button`).forEach(x=>x.setAttribute('aria-pressed',val===null?'false':String(x.classList.contains('si')===val)))};
+function applyConsentUI(){$('#c2wrap').classList.toggle('locked',consent.c1!==true);$('#fForm').classList.toggle('locked',consent.c1!==true);$('#noMsg').hidden=consent.c1!==false;$('#saludCard').classList.toggle('locked',consent.c2!==true)}
+document.querySelectorAll('.yn').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=g.dataset.k,val=b.classList.contains('si');setYN(k,val);if(k==='c1'&&!val)setYN('c2',null);applyConsentUI()}));
+function fillForm(){if(!me)return;
+ setYN('c1',me.consent_general?true:null);setYN('c2',me.consent_general?(me.consent_salud?true:false):null);applyConsentUI();
+ $('#iNom').value=me._nuevo?'':(me.nombre||'');
+ const sel=(id,v)=>{if(v)$(id).value=v};sel('#iArea',me.area);sel('#iPiso',me.piso);sel('#iModo',me.modalidad);
+ $('#iCel').value=me.celular||'';$('#iCN').value=me.contacto_nombre||'';$('#iCP').value=me.contacto_parentesco||'';$('#iCT').value=me.contacto_tel||'';
+ $('#iEv').value=me.apoyo_evacuar||'Ninguno';
+ document.querySelectorAll('#iCap input').forEach(i=>i.checked=(me.capacitaciones||[]).includes(i.value));
+ $('#iSan').value=(meSalud&&meSalud.sangre)||'No sé';$('#iAl').value=(meSalud&&meSalud.alergias)||'';$('#iMed').value=(meSalud&&meSalud.medicamentos)||'';
+ document.querySelectorAll('#iCond input').forEach(i=>i.checked=!!meSalud&&(meSalud.condiciones||[]).includes(i.value));
+ $('#iOk').checked=false}
+$('#fForm').onsubmit=async e=>{e.preventDefault();
+ if(!$('#iNom').value.trim()){toast('Escriba su nombre completo');$('#iNom').focus();return}
+ if(!$('#iOk').checked){toast('Confirme que la información es correcta');return}
+ const sal=consent.c2===true,btn=e.submitter;if(btn)btn.disabled=true;
+ const row={nombre:$('#iNom').value.trim(),area:$('#iArea').value,piso:$('#iPiso').value,modalidad:$('#iModo').value,celular:$('#iCel').value.trim(),
+  contacto_nombre:$('#iCN').value.trim(),contacto_parentesco:$('#iCP').value.trim(),contacto_tel:$('#iCT').value.trim(),
+  apoyo_evacuar:$('#iEv').value,capacitaciones:[...document.querySelectorAll('#iCap input:checked')].map(i=>i.value),
+  consent_general:true,consent_salud:sal,consent_at:new Date().toISOString(),revisado_at:new Date().toISOString()};
+ try{const {data,error}=await sb.from('perfiles').update(row).eq('id',user.id).select().single();if(error)throw error;me=data;
+  if(sal){const s={user_id:user.id,sangre:$('#iSan').value,alergias:$('#iAl').value.trim(),medicamentos:$('#iMed').value.trim(),condiciones:[...document.querySelectorAll('#iCond input:checked')].map(i=>i.value),updated_at:new Date().toISOString()};
+   const r=await sb.from('salud').upsert(s).select().single();if(r.error)throw r.error;meSalud=r.data}
+  else{await sb.from('salud').delete().eq('user_id',user.id);meSalud=null}
+  paintWho();toast('Ficha guardada');if(isBrig)await loadBrig();go('carne')}
+ catch(err){fail(err,'No se pudo guardar la ficha: '+(err.message||''))}finally{if(btn)btn.disabled=false}};
+
+// ===== Mi carné =====
+function renderCarne(){const b=$('#carneBox');
+ if(!me||!me.consent_general){b.innerHTML=`<div class="card empty"><span class="hero-ic big"><i data-lucide="contact"></i></span><h2>Aún no tiene carné</h2><p class="muted">Llene y guarde su ficha para generar su carné de emergencia.</p><button class="btn pri" id="gF">Ir a mi ficha</button></div>`;$('#gF').onclick=()=>go('ficha');return}
+ const s=me.consent_salud&&meSalud,al=s?(s.alergias||'Ninguna indicada'):'No autorizado';
+ b.innerHTML=`<div class="carne"><div class="ctop"><i data-lucide="shield-plus"></i> Carné de emergencia · Brigada</div><div class="who"><div class="av">${esc(ini(me.nombre))}</div><div><h2>${esc(me.nombre)}</h2><div style="opacity:.8">${esc(me.area||'—')} · ${esc(me.piso||'—')}</div></div></div>
+ <div class="kv"><dl>
+  <div><dt><i data-lucide="droplet"></i> Tipo de sangre</dt><dd class="blood">${s?esc(s.sangre||'—'):'—'}</dd></div>
+  <div><dt><i data-lucide="triangle-alert"></i> Alergias</dt><dd>${esc(al)}</dd></div>
+  <div><dt><i data-lucide="phone"></i> Contacto de emergencia</dt><dd>${esc(me.contacto_nombre||'Sin indicar')}${me.contacto_parentesco?' ('+esc(me.contacto_parentesco)+')':''}<br>${esc(me.contacto_tel||'')}</dd></div>
+ </dl></div></div>
+ <div class="card"><h3 class="sh"><span class="ib"><i data-lucide="heart-pulse"></i></span>Mis datos de salud</h3>${s?`<p>${(s.condiciones||[]).length?esc(s.condiciones.join(', ')):'Sin condiciones indicadas'}${s.medicamentos?' · Medicamentos: '+esc(s.medicamentos):''}${me.apoyo_evacuar&&me.apoyo_evacuar!=='Ninguno'?' · Apoyo para evacuar: '+esc(me.apoyo_evacuar):''}</p>`:'<p class="muted">No autorizó compartir información de salud.</p>'}
+ <p class="muted" style="font-size:13px">Última revisión: ${fF(me.revisado_at)}</p>
+ <div class="grid2"><button class="btn" id="eF"><i data-lucide="pencil"></i> Actualizar ficha</button><button class="btn" id="dF"><i data-lucide="trash-2"></i> Borrar mis datos</button></div><div id="dWrap"></div></div>`;
+ $('#eF').onclick=()=>go('ficha');
+ $('#dF').onclick=()=>{$('#dWrap').innerHTML=`<p style="margin:12px 0 6px;font-weight:600">¿Borrar su ficha, salud y reportes? No se puede deshacer.</p><div class="grid2"><button class="btn red" id="dSi">Sí, borrar</button><button class="btn" id="dNo">Cancelar</button></div>`;
+  $('#dNo').onclick=renderCarne;
+  $('#dSi').onclick=async()=>{const {error}=await sb.from('perfiles').delete().eq('id',user.id);if(error)return fail(error);toast('Sus datos fueron borrados');await sb.auth.signOut()}}}
+
+// ===== Brigada =====
+function lockMsg(t){return `<div class="card lockmsg"><span class="hero-ic big"><i data-lucide="lock"></i></span><h2 style="margin-top:8px">Solo la brigada</h2><p class="muted">${t}</p></div>`}
+async function loadBrig(){if(!isBrig)return;
+ const [a,b,c,d]=await Promise.all([sb.from('perfiles').select('*').order('nombre'),sb.from('brigadistas_oficiales').select('*').order('nombre'),sb.from('capacitaciones').select('*'),sb.from('accesos').select('*').order('created_at',{ascending:false}).limit(60)]);
+ if(a.error||b.error)return fail(a.error||b.error);
+ OFICIAL=b.data||[];CAPS=c.data||[];LOGS=d.data||[];
+ const of=new Set(OFICIAL.map(o=>o.email));
+ P=(a.data||[]).map(r=>({id:r.id,n:r.nombre,mail:r.email,area:r.area||'Por confirmar',piso:r.piso||'Por confirmar',modo:r.modalidad||'Presencial',ev:r.apoyo_evacuar||'',cn:r.contacto_nombre||'',cp:r.contacto_parentesco||'',ct:r.contacto_tel||'',salud:r.consent_salud,lleno:r.consent_general,rol:of.has(r.email)?'brigadista':'colaborador',
+  caps:CAPS.filter(x=>x.user_id===r.id).map(x=>({id:x.id,c:x.curso,vence:x.vence})),decl:r.capacitaciones||[],rev:r.revisado_at,yo:r.id===user.id,est:'none',loc:'',locd:''}));
+ applyRep()}
+function renderBrig(){const b=$('#brigBox');
+ if(!isBrig){b.innerHTML=lockMsg('El panel de la brigada y las fichas médicas solo los ven los brigadistas.');return}
+ const tot=P.length,sal=P.filter(p=>p.salud).length,ap=P.filter(p=>p.ev&&p.ev!=='Ninguno').length;
+ const cov=[1,2,3,4,5].map(n=>({n,bs:P.filter(p=>p.piso==='Piso '+n&&p.rol==='brigadista'&&p.modo!=='Teletrabajo')}));
+ const sinB=cov.filter(c=>!c.bs.length).length,sinP=OFICIAL.filter(o=>{const p=P.find(x=>x.mail===o.email);return !p||!/^Piso/.test(p.piso)}).length;
+ const caps=P.flatMap(p=>p.caps.filter(c=>c.vence).map(c=>({p,c,d:daysTo(c.vence)}))).filter(x=>x.d<=60).sort((x,y)=>x.d-y.d);
+ const old=P.filter(p=>p.rev&&daysTo(p.rev)<-365);
+ b.innerHTML=`<div class="stats"><div class="stat"><i data-lucide="users"></i><div class="big">${tot}</div><span>personas registradas</span></div><div class="stat"><i data-lucide="heart-pulse"></i><div class="big">${sal}</div><span>con ficha de salud</span></div><div class="stat warn"><i data-lucide="accessibility"></i><div class="big" style="color:var(--amber)">${ap}</div><span>requieren apoyo para evacuar</span></div></div>
+ <div class="card"><div class="ih"><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="shield-plus"></i></span>Brigadistas oficiales</h3><span class="tag">${OFICIAL.length}</span></div>
+  <p class="muted" style="margin:4px 0 6px">Quien ingrese con uno de estos correos entra como brigadista.</p>
+  <ul class="plist">${OFICIAL.map(o=>{const p=P.find(x=>x.mail===o.email);return `<li><div class="av">${esc(ini(o.nombre))}</div><div class="nm"><b>${esc(o.nombre)}</b><span class="muted">${esc(o.email)}</span></div>${p&&p.lleno?'<span class="tag ok"><i data-lucide="circle-check"></i>Registrado</span>':'<span class="tag warn"><i data-lucide="clock"></i>Ficha pendiente</span>'}<button class="iconbtn" data-rmo="${esc(o.email)}" aria-label="Quitar a ${esc(o.nombre)} de la lista"><i data-lucide="x"></i></button></li>`}).join('')}</ul>
+  <form class="search" id="addO" style="margin:10px 0 0"><div class="inp" style="flex:1 1 220px"><i data-lucide="mail"></i><input type="email" id="oMail" placeholder="correo${DOM}" aria-label="Correo del nuevo brigadista"></div><input type="text" id="oName" placeholder="Nombre" aria-label="Nombre del nuevo brigadista" style="flex:1 1 160px"><button class="btn" type="submit"><i data-lucide="plus"></i> Agregar</button></form></div>
+ <div class="card"><div class="ih"><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="building-2"></i></span>Cobertura por piso</h3>${sinB?`<span class="tag red"><i data-lucide="circle-alert"></i>${sinB} ${sinB>1?'pisos':'piso'} sin brigadista</span>`:'<span class="tag ok"><i data-lucide="circle-check"></i>Todos cubiertos</span>'}</div>
+  <div class="covl">${cov.slice().reverse().map(c=>`<div class="cov"><span class="cov-p">Piso ${c.n}</span><div class="cov-b">${c.bs.length?c.bs.map(p=>`<span class="chipn">${esc(ini(p.n))}<small>${esc(p.n.split(' ')[0])}</small></span>`).join(''):'<span class="muted">Sin brigadista asignado</span>'}</div><span class="tag ${c.bs.length?'ok':'red'}">${c.bs.length}</span></div>`).join('')}</div>
+  <p class="muted" style="margin:10px 0 0;font-size:12.5px">Cuenta brigadistas presenciales o mixtos según el piso de su puesto.${sinP?` ${sinP} ${sinP>1?'brigadistas aún no indican':'brigadista aún no indica'} su piso.`:''}</p></div>
+ <div class="card"><h3 class="sh"><span class="ib"><i data-lucide="graduation-cap"></i></span>Capacitaciones por vencer</h3>
+  ${caps.length?`<ul class="plist">${caps.map(x=>`<li><div class="nm"><b>${esc(x.p.n)}</b><span class="muted">${esc(x.c.c)} · vence ${esc(fF(x.c.vence))}</span></div>${x.d<0?`<span class="tag red"><i data-lucide="circle-alert"></i>Vencida hace ${-x.d} d</span>`:`<span class="tag warn"><i data-lucide="clock"></i>En ${x.d} d</span>`}</li>`).join('')}</ul>`:'<p class="muted">Ninguna capacitación vence en los próximos 60 días. Las fechas se registran desde la ficha de cada persona.</p>'}</div>
+ <div class="card"><div class="ih"><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="file-clock"></i></span>Fichas sin revisar en un año</h3>${old.length?`<a class="iconbtn" href="mailto:?bcc=${encodeURIComponent(old.map(p=>p.mail).join(','))}&subject=${encodeURIComponent('Actualice su ficha de emergencia')}"><i data-lucide="bell-ring"></i>Correo a todos</a>`:''}</div>
+  ${old.length?`<ul class="plist">${old.map(p=>`<li><div class="nm"><b>${esc(p.n)}</b><span class="muted">Última revisión: ${esc(fF(p.rev))}</span></div><a class="iconbtn" href="mailto:${encodeURIComponent(p.mail)}?subject=${encodeURIComponent('Actualice su ficha de emergencia')}"><i data-lucide="mail"></i>Correo</a></li>`).join('')}</ul>`:'<p class="muted">Todas las fichas se revisaron en el último año.</p>'}</div>
+ <div class="card"><div class="search"><div class="inp" style="flex:1 1 200px"><i data-lucide="search"></i><input type="text" id="q" placeholder="Buscar por nombre o área" value="${esc(q)}" aria-label="Buscar"></div><select id="fl" aria-label="Filtro"><option value="todos">Todos</option><option value="apoyo">Apoyo para evacuar</option><option value="brig">Brigadistas</option><option value="pend">Ficha sin llenar</option><option value="P1">Piso 1</option><option value="P2">Piso 2</option><option value="P3">Piso 3</option><option value="P4">Piso 4</option><option value="P5">Piso 5</option></select></div>
+ <ul class="plist" id="pl"></ul></div>
+ <div class="card"><h3 class="sh"><span class="ib"><i data-lucide="printer"></i></span>Lista de respaldo</h3><p class="muted" style="margin-top:-4px">Copia la lista del personal para imprimirla por si falla la conexión. Incluye piso, rol, apoyo para evacuar y contacto de emergencia. No incluye datos de salud.</p><button class="btn" id="exp" style="width:100%"><i data-lucide="copy"></i> Copiar lista</button></div>
+ <div class="card"><h3 class="sh"><span class="ib"><i data-lucide="history"></i></span>Registro de accesos y cambios</h3><div class="muted" style="font-size:13.5px">${LOGS.length?LOGS.map(l=>`${esc(fDT(l.created_at))} · ${esc(l.actor_email||'')} · ${esc(l.accion)}`).join('<br>'):'Aún no hay consultas ni cambios.'}</div></div>`;
+ $('#fl').value=fl;$('#q').oninput=e=>{q=e.target.value;list()};$('#fl').onchange=e=>{fl=e.target.value;list()};list();
+ b.querySelectorAll('[data-rmo]').forEach(x=>x.onclick=async()=>{const m=x.dataset.rmo;if(m===user.email.toLowerCase()&&!confirmSelf())return;
+  const {error}=await sb.from('brigadistas_oficiales').delete().eq('email',m);if(error)return fail(error,/al menos/.test(error.message)?'Debe quedar al menos un brigadista':'No se pudo quitar');toast('Quitado de la lista oficial');await loadBrig();renderBrig()});
+ $('#addO').onsubmit=async e=>{e.preventDefault();const m=$('#oMail').value.trim().toLowerCase(),n=$('#oName').value.trim();
+  if(!mailOk(m)){toast('Escriba un correo institucional válido');return}if(!n){toast('Escriba el nombre');return}
+  const {error}=await sb.from('brigadistas_oficiales').insert({email:m,nombre:n});if(error)return fail(error,/duplicate/.test(error.message)?'Ese correo ya está en la lista':'No se pudo agregar');toast(`${n} agregado como brigadista`);await loadBrig();renderBrig()};
+ $('#exp').onclick=()=>{const rows=[['Nombre','Área','Piso','Modalidad','Rol','Apoyo para evacuar','Contacto de emergencia','Teléfono']].concat(P.map(p=>[p.n,p.area,p.piso,p.modo,p.rol==='brigadista'?'Brigadista':'Colaborador',p.ev||'',`${p.cn||''}${p.cp?' ('+p.cp+')':''}`,p.ct||'']));
+  const txt=rows.map(r=>r.join('\t')).join('\n');try{navigator.clipboard.writeText(txt).then(()=>toast('Lista copiada: péguela en Excel o Word'),()=>toast('No se pudo copiar'))}catch(e){toast('No se pudo copiar')}}}
+let selfOk=false;function confirmSelf(){if(selfOk)return true;selfOk=true;toast('Va a quitarse a sí mismo. Toque de nuevo para confirmar.');setTimeout(()=>selfOk=false,4000);return false}
+function list(){const t=q.toLowerCase();
+ const r=P.filter(p=>(p.n+' '+p.area).toLowerCase().includes(t)).filter(p=>fl==='todos'||(fl==='apoyo'&&p.ev&&p.ev!=='Ninguno')||(fl==='brig'&&p.rol==='brigadista')||(fl==='pend'&&!p.lleno)||(fl[0]==='P'&&p.piso==='Piso '+fl[1]));
+ $('#pl').innerHTML=r.length?r.map(p=>`<li><div class="av">${esc(ini(p.n))}</div><div class="nm"><b>${esc(p.n)}${p.yo?' (usted)':''}</b><span class="muted">${esc(p.area)} · ${esc(p.piso)} · ${esc(p.modo)}</span></div>
+ ${p.rol==='brigadista'?`<span class="tag ok"><i data-lucide="shield-plus"></i>Brigadista</span>`:''}${!p.lleno?'<span class="tag warn">Sin llenar</span>':''}${p.ev&&p.ev!=='Ninguno'?`<span class="tag warn"><i data-lucide="accessibility"></i>${esc(p.ev)}</span>`:''}<button class="iconbtn" data-id="${esc(p.id)}"><i data-lucide="file-heart"></i> Ficha</button></li>`).join(''):'<li class="muted">Sin resultados.</li>';
+ $('#pl').querySelectorAll('button').forEach(b=>b.onclick=()=>ficha(b.dataset.id))}
+async function ficha(id){const p=P.find(x=>x.id===id),d=$('#dlg');if(!p)return;
+ let health='<p class="muted">Esta persona no autorizó compartir información de salud.</p>';
+ if(p.salud){const {data,error}=await sb.rpc('ver_salud',{p_user:id});if(error)return fail(error);const s=data&&data[0];
+  health=s?`<dl><dt>Sangre</dt><dd>${esc(s.sangre||'—')}</dd><dt>Alergias</dt><dd>${esc(s.alergias||'Ninguna')}</dd><dt>Condiciones</dt><dd>${esc((s.condiciones||[]).join(', ')||'Ninguna indicada')}</dd><dt>Medicamentos</dt><dd>${esc(s.medicamentos||'—')}</dd></dl>`:'<p class="muted">Autorizó compartir salud, pero no registró datos.</p>'}
+ d.innerHTML=`<div class="dh"><h2 style="font-size:21px">${esc(p.n)}</h2><div style="opacity:.8">${esc(p.area)} · ${esc(p.piso)} · ${p.rol==='brigadista'?'Brigadista':'Colaborador'}</div></div><div class="db">
+ ${p.lleno?health:'<p class="muted">Aún no ha llenado su ficha.</p>'}
+ <dl style="margin-top:10px"><dt>Apoyo evacuar</dt><dd>${esc(p.ev||'Ninguno')}</dd><dt>Contacto</dt><dd>${esc(p.cn||'—')}${p.cp?' ('+esc(p.cp)+')':''}${p.ct?' · '+esc(p.ct):''}</dd>
+ <dt>Declaró</dt><dd>${esc(p.decl.join(', ')||'—')}</dd><dt>Ficha revisada</dt><dd>${esc(fF(p.rev))}</dd></dl>
+ <div class="sep"><h3 style="font-size:15px">Capacitaciones con vencimiento</h3>${p.caps.length?`<ul class="rev">${p.caps.map(c=>`<li>${esc(c.c)}${c.vence?' · vence '+esc(fF(c.vence)):''} <button class="lnk sm" data-dc="${c.id}" style="margin-left:6px">Quitar</button></li>`).join('')}</ul>`:'<p class="muted">Sin registros.</p>'}
+ <div class="search" style="margin-top:8px"><select id="cC" aria-label="Curso">${CAP.map(c=>`<option>${c}</option>`).join('')}</select><input type="date" id="cV" aria-label="Fecha de vencimiento"><button class="btn" id="cAdd"><i data-lucide="plus"></i> Agregar</button></div></div>
+ ${p.salud?'<p class="log">La consulta de salud quedó registrada.</p>':''}<button class="btn pri" id="cl" style="margin-top:10px">Cerrar</button></div>`;
+ if(!d.open)d.showModal();$('#cl').onclick=()=>{d.close();loadBrig().then(renderBrig)};
+ $('#cAdd').onclick=async()=>{const {error}=await sb.from('capacitaciones').insert({user_id:id,curso:$('#cC').value,vence:$('#cV').value||null});if(error)return fail(error);toast('Capacitación registrada');await loadBrig();ficha(id)};
+ d.querySelectorAll('[data-dc]').forEach(x=>x.onclick=async()=>{const {error}=await sb.from('capacitaciones').delete().eq('id',+x.dataset.dc);if(error)return fail(error);await loadBrig();ficha(id)})}
+
+// ===== Emergencias en tiempo real =====
+let chan=null;
+async function loadEmer(){const {data,error}=await sb.from('emergencias').select('*').eq('activa',true).maybeSingle();if(error)return fail(error);emer=data;
+ REP=new Map();if(emer){const r=await sb.from('reportes').select('*').eq('emergencia_id',emer.id);(r.data||[]).forEach(x=>REP.set(x.user_id,x))}
+ applyRep();paintAlert()}
+function applyRep(){const mine=user&&REP.get(user.id);
+ P.forEach(p=>{const r=REP.get(p.id);p.est=r?r.estado:'none';p.loc=r?r.ubicacion||'':'';p.locd=r?r.detalle||'':''});
+ if(me){me.est=mine?mine.estado:'none';me.loc=mine?mine.ubicacion:'';me.locd=mine?mine.detalle:''}}
+function paintAlert(){const bar=$('#alertbar');clearInterval(tick);
+ if(!emer){bar.classList.remove('on');$('#alertTime').textContent='00:00';return}
+ bar.classList.add('on');$('#alertTxt').textContent=emer.tipo+' · emergencia activa';
+ const t0=new Date(emer.inicio).getTime(),f=()=>{const s=Math.max(0,Math.floor((Date.now()-t0)/1000));$('#alertTime').textContent=pad(Math.floor(s/60))+':'+pad(s%60)};f();tick=setInterval(f,1000)}
+function subscribe(){if(chan)sb.removeChannel(chan);
+ chan=sb.channel('brigada').on('postgres_changes',{event:'*',schema:'public',table:'emergencias'},async p=>{const was=!!emer;await loadEmer();
+   if(!was&&emer){toast('¡Emergencia activa! Repórtese en la pestaña Emergencia');go('emer')}else if(was&&!emer)toast('La emergencia fue cerrada');else if($('#v-emer').classList.contains('on'))renderEmer()})
+  .on('postgres_changes',{event:'*',schema:'public',table:'reportes'},p=>{const r=p.new&&p.new.user_id?p.new:null;if(p.eventType==='DELETE'&&p.old)REP.delete(p.old.user_id);else if(r&&emer&&r.emergencia_id===emer.id)REP.set(r.user_id,r);applyRep();if($('#v-emer').classList.contains('on'))renderEmer()})
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'avisos'},p=>{if(!isBrig)return;AVISOS.unshift(p.new);toast('Nuevo aviso de emergencia recibido');if($('#v-emer').classList.contains('on'))renderEmer()})
+  .subscribe()}
+async function loadAvisos(){if(!isBrig)return;const {data}=await sb.from('avisos').select('*').order('created_at',{ascending:false}).limit(30);AVISOS=data||[]}
+
+function renderEmer(){renderInc();setTimeout(()=>window.__brMapUpd&&window.__brMapUpd());const b=$('#emerBox');
+ const av=isBrig?AVISOS.filter(a=>!a.atendido):[];
+ const avHTML=av.length?`<div class="card hz"><div class="ih"><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="bell-ring"></i></span>Avisos recibidos</h3><span class="tag red">${av.length}</span></div><ul class="plist">${av.map(a=>`<li><div class="nm"><b>${esc(a.tipo||'Tipo sin indicar')} · ${esc(a.piso||'ubicación sin indicar')}</b><span class="muted">${esc(fDT(a.created_at))}${a.nombre?' · '+esc(a.nombre):''}${a.detalle?' · '+esc(a.detalle):''}</span>${a.lat!=null?`<a class="muted" href="https://www.google.com/maps?q=${+a.lat},${+a.lng}" target="_blank" rel="noopener">Ver ubicación GPS (±${+a.precision_m||'?'} m)</a>`:''}</div><button class="iconbtn" data-at="${+a.id}"><i data-lucide="check"></i>Atendido</button></li>`).join('')}</ul></div>`:'';
+ if(!emer){
+  b.innerHTML=avHTML+(isBrig?`<div class="card hz"><h2>Activar emergencia</h2><p class="muted">Avisa a todo el personal que tenga la app abierta y abre el pase de lista.</p><div class="sos"><button class="sosbtn" id="sos">ACTIVAR<br>ALERTA</button></div><div class="types" id="ty" hidden>${TYPES.map(t=>`<button class="btn red" data-t="${t}"><i data-lucide="${PI[t]}"></i>${t}</button>`).join('')}</div></div>`
+  :`<div class="card calm"><span class="hero-ic big ok"><i data-lucide="shield-check"></i></span><h2>Sin emergencias activas</h2><p class="muted">Si la brigada activa una alerta, aparecerá aquí para que se reporte.</p></div>`);
+  if(isBrig){$('#sos').onclick=()=>{$('#ty').hidden=false;$('#ty').scrollIntoView({block:'nearest'})};$('#ty').querySelectorAll('button').forEach(x=>x.onclick=()=>start(x.dataset.t))}
+  bindAvisos(b);return}
+ const pres=P.filter(p=>p.modo!=='Teletrabajo'),ok=pres.filter(p=>p.est==='ok').length,hl=pres.filter(p=>p.est==='help').length,nr=pres.length-ok-hl,N=pres.length||1;
+ const C=2*Math.PI*58,seg=(n,o,col)=>`<circle cx="75" cy="75" r="58" fill="none" stroke="${col}" stroke-width="16" stroke-dasharray="${C*n/N} ${C}" stroke-dashoffset="${-C*o/N}" transform="rotate(-90 75 75)"/>`;
+ b.innerHTML=avHTML+`<div class="card hz"><h2>${esc(emer.tipo)} · pase de lista</h2><p class="muted">Inicio: ${esc(fDT(emer.inicio))}</p>
+ ${isBrig?`<div class="ring"><svg viewBox="0 0 150 150" role="img" aria-label="${ok} a salvo, ${hl} necesitan ayuda, ${nr} sin reportar"><circle cx="75" cy="75" r="58" fill="none" stroke="var(--line)" stroke-width="16"/>${seg(ok,0,'#16a34a')}${seg(hl,ok,'#dc2626')}<text x="75" y="72" text-anchor="middle" font-weight="700" font-size="32" fill="currentColor">${ok}/${pres.length}</text><text x="75" y="94" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">a salvo</text></svg>
+ <div><p><span class="tag ok"><i data-lucide="circle-check"></i>${ok} a salvo</span></p><p><span class="tag red"><i data-lucide="circle-alert"></i>${hl} necesitan ayuda</span></p><p><span class="tag"><i data-lucide="clock"></i>${nr} sin reportar</span></p></div></div>`:''}
+ <div class="sep" style="margin-top:12px"><h3 class="sh" style="font-size:17px;margin-bottom:0"><span class="ib"><i data-lucide="map-pin"></i></span>Mi reporte</h3>
+ <label class="f" for="mLoc">¿Dónde está?</label><select id="mLoc">${LOCS.map(l=>`<option ${me&&me.loc===l?'selected':''}>${l}</option>`).join('')}</select>
+ <input type="text" id="mLd" placeholder="Detalle (opcional): ej. escalera norte, baño del piso 2" value="${esc(me&&me.locd||'')}" style="margin-top:8px">
+ ${me&&me.est&&me.est!=='none'?`<p class="muted" style="margin:8px 0 0">Último reporte: ${me.est==='ok'?'a salvo':'necesita ayuda'} · ${esc(me.loc||'')}${me.locd?' · '+esc(me.locd):''}</p>`:''}
+ <div class="me"><button class="btn grn" id="mOk"><i data-lucide="circle-check"></i> Estoy a salvo</button><button class="btn red" id="mH"><i data-lucide="hand-helping"></i> Necesito ayuda</button></div></div>
+ ${isBrig?`<button class="btn" id="end" style="width:100%;margin-top:10px">Cerrar emergencia</button>`:''}</div>
+ ${isBrig?`<div class="card"><h3 class="sh"><span class="ib"><i data-lucide="list-checks"></i></span>Personas</h3><ul class="plist rc">${pres.slice().sort((a,c)=>({help:0,none:1,ok:2}[a.est]-{help:0,none:1,ok:2}[c.est])).map(p=>`<li><div class="av">${esc(ini(p.n))}</div><div class="nm"><b>${esc(p.n)}</b><span class="muted">${p.est!=='none'&&p.loc?'Ubicación: '+esc(p.loc)+(p.locd?' · '+esc(p.locd):''):'Puesto: '+esc(p.piso)}${p.ev&&p.ev!=='Ninguno'?' · apoyo '+esc(p.ev.toLowerCase()):''}</span></div><div class="st"><button class="a-ok" data-id="${esc(p.id)}" data-s="ok" aria-pressed="${p.est==='ok'}" aria-label="Marcar a salvo">✓</button><button class="a-h" data-id="${esc(p.id)}" data-s="help" aria-pressed="${p.est==='help'}" aria-label="Marcar necesita ayuda">!</button></div></li>`).join('')}</ul></div>`:''}`;
+ const mk=async s=>{const row={emergencia_id:emer.id,user_id:user.id,estado:s,ubicacion:$('#mLoc').value,detalle:$('#mLd').value.trim(),at:new Date().toISOString()};
+  const {data,error}=await sb.from('reportes').upsert(row).select().single();if(error)return fail(error,'No se pudo enviar su reporte. Si es urgente, llame al 911.');
+  REP.set(user.id,data);applyRep();toast(s==='ok'?'Reportó que está a salvo':'La brigada recibió su solicitud de ayuda');renderEmer()};
+ $('#mOk').onclick=()=>mk('ok');$('#mH').onclick=()=>mk('help');
+ if($('#end'))$('#end').onclick=stop;
+ b.querySelectorAll('.st button').forEach(x=>x.onclick=async()=>{const id=x.dataset.id,s=x.dataset.s,cur=REP.get(id);
+  if(cur&&cur.estado===s){const {error}=await sb.from('reportes').delete().eq('emergencia_id',emer.id).eq('user_id',id);if(error)return fail(error);REP.delete(id)}
+  else{const {data,error}=await sb.from('reportes').upsert({emergencia_id:emer.id,user_id:id,estado:s,ubicacion:(cur&&cur.ubicacion)||(s==='ok'?'Punto de reunión':''),detalle:(cur&&cur.detalle)||'confirmado por la brigada',confirmado_por:user.id,at:new Date().toISOString()}).select().single();if(error)return fail(error);REP.set(id,data)}
+  applyRep();renderEmer()});
+ bindAvisos(b)}
+function bindAvisos(b){b.querySelectorAll('[data-at]').forEach(x=>x.onclick=async()=>{const {error}=await sb.from('avisos').update({atendido:true}).eq('id',+x.dataset.at);if(error)return fail(error);AVISOS=AVISOS.map(a=>a.id===+x.dataset.at?{...a,atendido:true}:a);renderEmer()})}
+async function start(t){const {data,error}=await sb.from('emergencias').insert({tipo:t,iniciada_por:user.id}).select().single();
+ if(error)return fail(error,/una_emergencia_activa|duplicate/.test(error.message)?'Ya hay una emergencia activa':'No se pudo activar la alerta');emer=data;REP=new Map();applyRep();paintAlert();toast('Alerta activada para todo el personal');renderEmer()}
+async function stop(){const {error}=await sb.from('emergencias').update({activa:false,fin:new Date().toISOString()}).eq('id',emer.id);if(error)return fail(error);
+ const s=Math.floor((Date.now()-new Date(emer.inicio).getTime())/1000);emer=null;REP=new Map();applyRep();paintAlert();toast(`Emergencia cerrada · duración ${Math.floor(s/60)} min ${s%60} s`);renderEmer()}
+
+// ===== Atenciones =====
+async function loadInc(){if(!isBrig)return;const {data,error}=await sb.from('atenciones').select('*, revaloraciones(*)').order('created_at',{ascending:false});if(error)return fail(error);INC=data||[]}
+function formHTML(){return `<form class="incf" id="incF" autocomplete="off">
+ <div class="grid2"><div><label class="f" for="aFe">Fecha</label><input type="date" id="aFe" value="${hoy()}"></div><div><label class="f" for="aHo">Hora</label><input type="time" id="aHo" value="${ahora()}"></div></div>
+ <div class="grid2"><div><label class="f" for="aPiso">Lugar</label><select id="aPiso"><option>Piso 1</option><option>Piso 2</option><option>Piso 3</option><option>Piso 4</option><option>Piso 5</option><option>Fuera del edificio</option></select></div><div><label class="f" for="aSitio">Sitio</label><input type="text" id="aSitio" placeholder="Ej.: sala de capacitación"></div></div>
+ <label class="f" for="aPer">Persona atendida <span class="req">*</span></label><select id="aPer"><option value="">Seleccione…</option>${P.map(p=>`<option value="${esc(p.id)}">${esc(p.n)}</option>`).join('')}<option value="0">Otra persona o visitante</option></select>
+ <input type="text" id="aOtro" placeholder="Nombre completo" hidden style="margin-top:8px">
+ <label class="f" for="aCed">Cédula</label><input type="text" id="aCed" placeholder="0-0000-0000" inputmode="numeric">
+ <label class="f" for="aSi">Situación <span class="req">*</span></label><textarea id="aSi" placeholder="Ej.: mareo y pérdida momentánea del equilibrio"></textarea>
+ <label class="f" for="aVa">Valoración</label><textarea id="aVa" placeholder="Ej.: consciente, orientado, respiración normal"></textarea>
+ <label class="f" for="aAc">Acciones realizadas</label><textarea id="aAc" placeholder="Ej.: se trasladó a zona segura, reposo y monitoreo de signos vitales"></textarea>
+ <label class="f" for="aTr">Traslado</label><select id="aTr">${TR.map(t=>`<option>${t}</option>`).join('')}</select>
+ <input type="text" id="aTrd" placeholder="¿A dónde? Ej.: Clínica / Hospital" hidden style="margin-top:8px">
+ <label class="f" for="aOb">Observaciones</label><textarea id="aOb"></textarea>
+ <button class="btn pri" type="submit" style="margin-top:14px"><i data-lucide="save"></i> Guardar atención</button></form>`}
+function renderInc(){const b=$('#incBox');if(!isBrig){b.innerHTML='';return}
+ const ab=INC.filter(i=>!i.cerrado_at).length;
+ b.innerHTML=`<div class="card"><div class="ih"><div><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="stethoscope"></i></span>Atenciones e incidentes</h3><p class="muted" style="margin:2px 0 0">${ab} abiertas · ${INC.length-ab} cerradas</p></div><button class="btn ${incForm?'':'pri'}" id="nInc">${incForm?'Cancelar':'<i data-lucide="plus"></i> Nueva atención'}</button></div>
+ ${incForm?formHTML():''}
+ <ul class="plist il">${INC.length?INC.slice().sort((a,c)=>(!!a.cerrado_at-!!c.cerrado_at)||c.id-a.id).map(i=>`<li><div class="nm"><b>${esc(i.persona_nombre)}</b><span class="muted">${fF(i.fecha)} · ${fH(i.hora)} · ${esc(i.piso||'')}${i.sitio?', '+esc(i.sitio):''}</span><span class="muted">${esc(i.situacion)}</span></div><span class="tag ${i.cerrado_at?'':'warn'}">${i.cerrado_at?'<i data-lucide="lock"></i>Cerrado':'<i data-lucide="clock"></i>Abierto'}</span><button class="iconbtn" data-i="${+i.id}"><i data-lucide="eye"></i>Ver</button></li>`).join(''):'<li class="muted">Sin atenciones registradas.</li>'}</ul></div>`;
+ $('#nInc').onclick=()=>{incForm=!incForm;renderInc();if(incForm)$('#aFe').focus()};
+ if(incForm){$('#aPer').onchange=e=>{$('#aOtro').hidden=e.target.value!=='0'};$('#aTr').onchange=e=>{$('#aTrd').hidden=e.target.value==='No requerido'};
+  $('#incF').onsubmit=async e=>{e.preventDefault();const pv=$('#aPer').value,pp=P.find(p=>p.id===pv);
+   const pn=pv==='0'?$('#aOtro').value.trim():(pp||{}).n;
+   if(!pn){toast('Indique la persona atendida');$('#aPer').focus();return}
+   if(!$('#aSi').value.trim()){toast('Describa la situación');$('#aSi').focus();return}
+   const row={fecha:$('#aFe').value||hoy(),hora:$('#aHo').value||null,piso:$('#aPiso').value,sitio:$('#aSitio').value.trim(),persona_id:pp?pp.id:null,persona_nombre:pn,cedula:$('#aCed').value.trim(),situacion:$('#aSi').value.trim(),valoracion:$('#aVa').value.trim(),acciones:$('#aAc').value.trim(),traslado:$('#aTr').value,traslado_detalle:$('#aTr').value==='No requerido'?'':$('#aTrd').value.trim(),observaciones:$('#aOb').value.trim(),created_by:user.id};
+   const {error}=await sb.from('atenciones').insert(row);if(error)return fail(error,'No se pudo guardar la atención');
+   incForm=false;toast('Atención guardada');await loadInc();renderInc()}}
+ b.querySelectorAll('[data-i]').forEach(x=>x.onclick=()=>verInc(+x.dataset.i))}
+function verInc(id){const i=INC.find(x=>x.id===id),d=$('#dlg');if(!i)return;const rv=(i.revaloraciones||[]).slice().sort((a,c)=>a.id-c.id);
+ const row=(k,v)=>`<dt>${k}</dt><dd>${esc(v||'—')}</dd>`;
+ d.innerHTML=`<div class="dh"><h2 style="font-size:21px">${esc(i.persona_nombre)}</h2><div style="opacity:.85">${fF(i.fecha)} · ${fH(i.hora)} · ${i.cerrado_at?'Cerrado':'Abierto'}</div></div><div class="db">
+ <dl class="inc">${row('Lugar',(i.piso||'')+(i.sitio?', '+i.sitio:''))}${row('Cédula',i.cedula)}${row('Situación',i.situacion)}${row('Valoración',i.valoracion)}${row('Acciones realizadas',i.acciones)}${row('Traslado',(i.traslado||'')+(i.traslado_detalle?' — '+i.traslado_detalle:''))}${row('Observaciones',i.observaciones)}</dl>
+ <div class="sep"><h3 style="font-size:17px">Revaloraciones</h3>${rv.length?`<ul class="rev">${rv.map(r=>`<li><b>${fF(r.fecha)}</b> — ${esc(r.observacion)}</li>`).join('')}</ul>`:'<p class="muted">Sin revaloraciones.</p>'}</div>
+ ${i.cerrado_at?`<div class="closed">Incidente cerrado el ${esc(fDT(i.cerrado_at))}</div>`:`
+ <label class="f" for="rFe">Revalorar · fecha</label><input type="date" id="rFe" value="${hoy()}">
+ <label class="f" for="rOb">Observación</label><textarea id="rOb" placeholder="Ej.: se comunicó con la persona, se encuentra bien"></textarea>
+ <button class="btn" id="rAdd" style="width:100%;margin-top:10px"><i data-lucide="refresh-cw"></i> Agregar revaloración</button>
+ <div id="cWrap"><button class="btn red" id="cInc" style="width:100%;margin-top:10px"><i data-lucide="lock"></i> Cerrar incidente</button></div>`}
+ <button class="btn pri" id="cl" style="margin-top:10px">Volver</button></div>`;
+ if(!d.open)d.showModal();$('#cl').onclick=()=>{d.close();renderInc()};
+ if(!i.cerrado_at){
+  $('#rAdd').onclick=async()=>{const o=$('#rOb').value.trim();if(!o){toast('Escriba la observación');$('#rOb').focus();return}
+   const {error}=await sb.from('revaloraciones').insert({atencion_id:id,fecha:$('#rFe').value||hoy(),observacion:o,created_by:user.id});if(error)return fail(error);toast('Revaloración agregada');await loadInc();verInc(id)};
+  $('#cInc').onclick=()=>{$('#cWrap').innerHTML=`<p style="margin:12px 0 6px;font-weight:600">¿Cerrar el incidente? Después ya no se podrá modificar.</p><div class="grid2"><button class="btn red" id="cSi">Sí, cerrar</button><button class="btn" id="cNo">Cancelar</button></div>`;
+   $('#cSi').onclick=async()=>{const {error}=await sb.from('atenciones').update({cerrado_at:new Date().toISOString(),cerrado_by:user.id}).eq('id',id);if(error)return fail(error);toast('Incidente cerrado');await loadInc();verInc(id)};$('#cNo').onclick=()=>verInc(id)}}}
+
+// ===== Avisos públicos (botón de emergencia sin ingresar) =====
+window.__brAviso=async a=>{const row={tipo:a.tipo||null,piso:a.piso||null,nombre:(a.nombre||'').slice(0,120)||null,detalle:(a.detalle||'').slice(0,500)||null,lat:a.lat??null,lng:a.lng??null,precision_m:a.acc??null,user_id:user?user.id:null};
+ const {error}=await sb.from('avisos').insert(row);if(error)throw error;return true};
+
+// ===== Protocolos =====
+const PR=[
+ ['Sismo',['Mantenga la calma y aléjese de ventanas y objetos que puedan caer.','Protéjase: agáchese, cúbrase y sujétese bajo un mueble firme.','No use ascensores ni salga corriendo durante el movimiento.','Cuando pare, evacúe por la ruta señalada hacia el punto de reunión.','Repórtese en la app: «Estoy a salvo» o «Necesito ayuda».']],
+ ['Incendio',['Dé la alarma y llame al 911.','Use el extintor solo si el fuego es pequeño y está capacitado.','Si hay humo, desplácese agachado y cubra nariz y boca.','Antes de abrir una puerta, toque la manija; si está caliente, no la abra.','Evacúe sin usar ascensores y repórtese en el punto de reunión.']],
+ ['Emergencia médica',['Verifique que la escena sea segura.','Llame al 911 y avise a un brigadista de primeros auxilios.','No mueva a la persona salvo peligro inmediato.','Si está capacitado y no respira, inicie RCP hasta que llegue ayuda.','El brigadista consulta la ficha para conocer alergias y condiciones.']],
+ ['Evacuación general',['Suspenda lo que está haciendo y siga las indicaciones de la brigada.','Camine sin correr por la ruta de evacuación, sin usar ascensores.','Ayude a compañeros que necesiten apoyo para evacuar.','En el punto de reunión, repórtese en la app.','No regrese al edificio hasta que la brigada lo autorice.']]];
+window.__brPR=PR;
+$('#protos').innerHTML=PR.map(([t,s])=>`<details class="p"><summary><span class="ib"><i data-lucide="${PI[t]}"></i></span>${t}<i data-lucide="chevron-down" class="chev"></i></summary><ol>${s.map(x=>`<li>${x}</li>`).join('')}</ol></details>`).join('');
+
+// Inicio: si ya hay sesión, entra directo
+sb.auth.getSession().then(({data})=>{if(!data.session)L.hidden=false});
+}
+
+</script>
+<style>
+/* ===== Capa visual v2: texturas, formas e íconos (Lucide, github.com/lucide-icons/lucide) ===== */
+body{background:var(--bg) radial-gradient(light-dark(#cfd6e6,#1f2b49) 1px,transparent 1.3px) 0 0/22px 22px}
+.app{background:transparent}
+svg.lucide{width:1.15em;height:1.15em;flex:none;vertical-align:-.18em}
+.top{background:#002060 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' fill='none' stroke='%23fff' stroke-opacity='.08'%3E%3Ccircle cx='10' cy='10' r='34'/%3E%3Ccircle cx='10' cy='10' r='58'/%3E%3Ccircle cx='10' cy='10' r='82'/%3E%3Ccircle cx='160' cy='150' r='22'/%3E%3Ccircle cx='160' cy='150' r='46'/%3E%3Ccircle cx='160' cy='150' r='70'/%3E%3C/svg%3E");border-radius:0 0 26px 26px;padding:16px 16px 14px;box-shadow:0 10px 30px -16px rgba(0,32,96,.6)}
+.hdr-r{display:flex;align-items:center;gap:8px}
+.out{width:40px;height:40px;border-radius:12px;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center}
+.demo{display:flex;gap:8px;align-items:center;border:1px dashed rgba(255,255,255,.25)}
+.alertbar{margin:10px 16px 0;border-radius:14px;background:var(--red) repeating-linear-gradient(-45deg,rgba(255,255,255,.08) 0 12px,transparent 12px 24px);box-shadow:0 8px 20px -10px rgba(215,38,30,.7)}
+.card{border-radius:20px;border:1px solid var(--line);box-shadow:0 1px 2px rgba(0,32,96,.05),0 10px 26px -18px rgba(0,32,96,.35)}
+.sh{display:flex;align-items:center;gap:10px}
+.ib{width:36px;height:36px;border-radius:11px;display:inline-grid;place-items:center;background:light-dark(#e7edf8,#22305a);color:light-dark(#002060,#9cc0ff);flex:none}
+.ib svg.lucide{width:19px;height:19px}
+.hero{position:relative;overflow:hidden;background:linear-gradient(135deg,light-dark(#eaf6e4,#17301a),var(--card) 70%);padding-left:76px;min-height:96px}
+.hero::after{content:"";position:absolute;right:-50px;bottom:-60px;width:170px;height:170px;border-radius:42% 58% 63% 37%/45% 41% 59% 55%;background:light-dark(rgba(63,158,34,.12),rgba(63,158,34,.18))}
+.hero-ic{width:46px;height:46px;border-radius:14px;background:var(--green);color:#fff;display:grid;place-items:center;box-shadow:0 8px 18px -8px rgba(63,158,34,.8)}
+.hero .hero-ic{position:absolute;left:18px;top:20px}
+.hero-ic.big{width:64px;height:64px;border-radius:20px;margin:0 auto 12px;background:var(--navy);box-shadow:0 10px 22px -10px rgba(0,32,96,.7)}
+.hero-ic.big.ok{background:var(--green)}
+.hero-ic svg.lucide{width:24px;height:24px}.hero-ic.big svg.lucide{width:30px;height:30px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .15s}
+.btn:active{transform:scale(.97)}
+.btn.pri{box-shadow:0 8px 18px -10px rgba(0,32,96,.8)}
+.btn.grn{box-shadow:0 8px 18px -10px rgba(63,158,34,.9)}
+.btn.red{box-shadow:0 8px 18px -10px rgba(215,38,30,.9)}
+.iconbtn{display:inline-flex;align-items:center;gap:6px}
+.chips label:has(input:checked){background:light-dark(#e7edf8,#22305a);border-color:light-dark(#9fb3da,#3c5592);font-weight:600}
+.yn button{display:flex;align-items:center;justify-content:center}
+.carne{background:#002060 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' fill='none' stroke='%23fff' stroke-opacity='.07'%3E%3Cpath d='M0 70 Q35 40 70 70 T140 70M0 100 Q35 70 70 100 T140 100M0 40 Q35 10 70 40 T140 40'/%3E%3C/svg%3E");border-radius:24px;box-shadow:0 20px 40px -22px rgba(0,32,96,.9)}
+.carne::after{border-radius:42% 58% 63% 37%/45% 41% 59% 55%;width:200px;height:200px;right:-70px;top:-80px;background:rgba(63,158,34,.45)}
+.carne::before{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:repeating-linear-gradient(90deg,#3f9e22 0 30px,#fff 30px 34px)}
+.ctop{position:relative;z-index:1;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;opacity:.85;margin-bottom:14px}
+.kv dt{display:flex;align-items:center;gap:6px}
+.av{box-shadow:0 0 0 3px rgba(255,255,255,.25)}
+.stat{position:relative;overflow:hidden;border-radius:18px;box-shadow:0 10px 24px -18px rgba(0,32,96,.4)}
+.stat>svg.lucide{position:absolute;right:10px;top:10px;width:20px;height:20px;color:light-dark(#9fb3da,#4a6199)}
+.stat.warn>svg.lucide{color:var(--amber)}
+.card.hz{background:repeating-linear-gradient(-45deg,#f5c518 0 10px,#1c1c1c 10px 20px) top/100% 8px no-repeat,var(--card);padding-top:26px}
+.card.calm{text-align:center;background:linear-gradient(180deg,light-dark(#eaf6e4,#17301a),var(--card) 60%)}
+.sosbtn{border:0;box-shadow:0 0 0 14px rgba(215,38,30,.12),0 0 0 30px rgba(215,38,30,.06),0 18px 34px rgba(183,28,21,.4);animation:ring 2.4s infinite;margin:26px 0}
+@keyframes ring{50%{box-shadow:0 0 0 18px rgba(215,38,30,.16),0 0 0 38px rgba(215,38,30,.04),0 18px 34px rgba(183,28,21,.4)}}
+details.p summary{display:flex;align-items:center;gap:10px;list-style:none}
+details.p summary::-webkit-details-marker{display:none}
+details.p .chev{margin-left:auto;transition:transform .2s}
+details.p[open] .chev{transform:rotate(180deg)}
+details.p[open]{border-color:light-dark(#9fb3da,#3c5592)}
+.dir span{display:flex;align-items:center;gap:6px}
+.dh{background:#002060 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' fill='none' stroke='%23fff' stroke-opacity='.08'%3E%3Ccircle cx='170' cy='10' r='40'/%3E%3Ccircle cx='170' cy='10' r='70'/%3E%3C/svg%3E")}
+nav.tabs{border-radius:22px 22px 0 0;box-shadow:0 -10px 30px -18px rgba(0,32,96,.4)}
+nav.tabs svg.lucide{width:23px;height:23px}
+nav.tabs button{position:relative}
+nav.tabs button[aria-current=page]::after{content:"";position:absolute;bottom:2px;width:18px;height:3px;border-radius:3px;background:var(--green)}
+.toast{border-radius:14px;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)}
+/* Login: pantalla dividida (patrón split-screen de bloques de autenticación) */
+.login{position:fixed;inset:0;z-index:40;overflow:auto;background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr);align-content:start}
+.login[hidden]{display:none}
+.lg-art{position:relative;overflow:hidden;color:#fff;padding:24px 20px 64px;background:#002060 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' fill='none' stroke='%23fff' stroke-opacity='.07'%3E%3Ccircle cx='0' cy='0' r='40'/%3E%3Ccircle cx='0' cy='0' r='70'/%3E%3Ccircle cx='0' cy='0' r='100'/%3E%3Ccircle cx='0' cy='0' r='130'/%3E%3Ccircle cx='220' cy='220' r='50'/%3E%3Ccircle cx='220' cy='220' r='80'/%3E%3Ccircle cx='220' cy='220' r='110'/%3E%3C/svg%3E")}
+.lg-art::after{content:"";position:absolute;right:-90px;top:-90px;width:260px;height:260px;border-radius:42% 58% 63% 37%/45% 41% 59% 55%;background:rgba(63,158,34,.3);pointer-events:none}
+.lg-brand{position:relative;z-index:1;display:flex;align-items:center;gap:12px}
+.lg-brand b{display:block;font:800 20px/1.1 Archivo}.lg-brand span{font-size:13px;opacity:.75}
+.lg-scene{position:relative;z-index:1;display:block;width:100%;max-width:420px;height:auto;margin:18px auto 8px}
+.lg-feat{position:relative;z-index:1;list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.lg-feat li,.lg-sos{display:flex;gap:12px;align-items:center}
+.lg-feat b,.lg-sos b{display:block;font-size:15px}.lg-feat small,.lg-sos small{display:block;font-size:13px;opacity:.8}
+.fi{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.12);flex:none}
+.fi.red{background:#fde4e2;color:var(--red)}
+.lg-form{position:relative;margin-top:-44px;padding:0 16px 24px;display:grid;gap:12px}
+.lg-card{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 24px 50px -24px rgba(0,32,96,.55)}
+.lg-card h2{font-size:24px}
+.inp{position:relative}
+.inp svg.lucide{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--mut)}
+.inp input{width:100%;font-size:16px;padding:11px 12px 11px 40px;border:1px solid var(--line);border-radius:12px;background:var(--soft);min-height:46px}
+.lg-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:10px 0 12px;font-size:14px;flex-wrap:wrap}
+.lg-row label{display:flex;gap:6px;align-items:center}.lg-row input{accent-color:var(--navy);width:18px;height:18px}
+.lnk{border:0;background:none;color:light-dark(#002060,#9cc0ff);font-weight:600;padding:10px 0 0;min-height:44px;width:100%}
+.lnk.sm{width:auto;padding:0;font-size:14px}
+.lg-or{display:flex;align-items:center;gap:10px;color:var(--mut);font-size:13px;margin:12px 0}
+.lg-or::before,.lg-or::after{content:"";flex:1;height:1px;background:var(--line)}
+.lg-sos{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.lg-sos small{color:var(--mut);opacity:1}.lg-sos a{color:var(--red);font-weight:800;text-decoration:none}
+.lg-note{display:flex;gap:6px;align-items:center;justify-content:center;font-size:13px;color:var(--mut);margin:0}
+@media(min-width:820px){
+ .login{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-content:stretch;min-height:100%}
+ .lg-art{padding:48px clamp(32px,5vw,72px);display:flex;flex-direction:column;justify-content:center}
+ .lg-scene{margin:28px 0 22px;max-width:460px}
+ .lg-form{margin:0;padding:48px clamp(24px,4vw,56px);align-content:center;max-width:520px;width:100%;justify-self:center}
+}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+<script>
+{
+const paint=()=>{try{if(window.lucide&&document.querySelector('i[data-lucide]'))lucide.createIcons({attrs:{'stroke-width':2}})}catch(e){}};
+let q=0;new MutationObserver(()=>{if(!q){q=1;requestAnimationFrame(()=>{q=0;paint()})}}).observe(document.body,{childList:true,subtree:true});
+paint();
+}
+</script>
+<style>
+/* Movimiento: ruta de evacuación animada, punto de reunión que late, formas que respiran */
+.lg-scene path[stroke-dasharray]{animation:dash 1.1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-26}}
+.lg-scene circle[r="30"]{transform-box:fill-box;transform-origin:center;animation:beat 2.2s ease-in-out infinite}
+@keyframes beat{50%{transform:scale(1.3);opacity:.35}}
+.lg-art::after,.hero::after,.carne::after,.login::before{animation:morph 14s ease-in-out infinite alternate}
+@keyframes morph{50%{border-radius:58% 42% 37% 63%/55% 59% 41% 45%;transform:rotate(14deg) scale(1.06)}}
+.toast{transform:translate(-50%,18px);transition:opacity .2s,transform .4s cubic-bezier(.34,1.56,.64,1)}
+.toast.on{transform:translate(-50%,0)}
+.btn:active{transform:none}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/motion@14.11.1/dist/motion.js"></script>
+<script>
+{
+// Animaciones con Motion (motion.dev). Si la librería no carga o el usuario pidió menos movimiento, la app funciona igual sin ellas.
+const M=window.Motion, RM=matchMedia('(prefers-reduced-motion: reduce)').matches, ok=!!(M&&M.animate)&&!RM;
+const A=(el,k,o)=>{if(!ok||!el||(el.length!==undefined&&!el.length))return;try{return M.animate(el,k,o)}catch(e){}};
+const st=(d,o)=>ok?M.stagger(d,o):0;
+const sp={type:'spring',bounce:.25,duration:.6};
+const $=q=>document.querySelector(q),$$=q=>document.querySelectorAll(q);
+const L=$('#login');
+
+function loginIn(){if(L.hidden)return;
+ A($('.lg-brand'),{opacity:[0,1],y:[-14,0]},{duration:.5});
+ A($('.lg-scene'),{opacity:[0,1]},{duration:.6,delay:.1});
+ A($$('.lg-feat li'),{opacity:[0,1],y:[6,0]},{duration:.4,delay:st(.07,{startDelay:.3})});
+ A($('.lg-card'),{opacity:[0,1],y:[16,0]},{duration:.5,ease:'easeOut',delay:.1});
+ A($$('.lg-sos,.lg-note'),{opacity:[0,1],y:[14,0]},{duration:.4,delay:st(.1,{startDelay:.55})})}
+
+function viewIn(){
+ A($$('.view.on .card,.view.on .carne,.view.on .stat'),{opacity:[0,1],y:[8,0]},{duration:.35,ease:'easeOut',delay:st(.035)});
+ }
+
+function enterApp(){
+ A($('.top'),{opacity:[0,1]},{duration:.3});
+ viewIn()}
+
+function leave(){if(!ok){L.hidden=true;return}
+ A(L,{opacity:[1,0],scale:[1,1.04]},{duration:.32});
+ setTimeout(()=>{L.hidden=true;L.style.opacity='';L.style.transform='';window.scrollTo(0,0);enterApp()},330)}
+window.__brLeave=leave;
+$('#out').addEventListener('click',()=>requestAnimationFrame(loginIn));
+
+// Cambio de pestaña: contenido entra escalonado e ícono rebota
+$$('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{
+ requestAnimationFrame(viewIn);
+ }));
+// Cambio de rol
+$$('.role button').forEach(b=>b.addEventListener('click',()=>requestAnimationFrame(viewIn)));
+
+// Botones: se hunden al tocarlos y rebotan al soltar
+let pressed=null;
+document.addEventListener('pointerdown',e=>{pressed=e.target.closest('.btn,.iconbtn,.sosbtn,.yn button,.role button,.out');if(pressed)A(pressed,{scale:.98},{duration:.1})});
+const up=()=>{if(pressed){A(pressed,{scale:1},{duration:.2});pressed=null}};
+document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
+
+// Ventanas (fichas, atenciones) entran con resorte
+const dlg=$('#dlg');
+new MutationObserver(()=>{if(dlg.open&&!dlg._a){dlg._a=1;A(dlg,{opacity:[0,1],y:[12,0]},{duration:.3,ease:'easeOut'})}if(!dlg.open)dlg._a=0}).observe(dlg,{attributes:true,attributeFilter:['open']});
+
+// Barra de alerta baja desde arriba; botón de pase de lista aparece
+const bar=$('#alertbar');
+new MutationObserver(()=>{if(bar.classList.contains('on'))A(bar,{opacity:[0,1],y:[-8,0]},{duration:.3})}).observe(bar,{attributes:true,attributeFilter:['class']});
+
+// Pase de lista: el anillo gira al aparecer y las personas entran escalonadas
+const eb=$('#emerBox');let lastRing='';
+new MutationObserver(()=>{const r=eb.querySelector('.ring svg');const key=r?'r':'n';
+ if(key!==lastRing){lastRing=key;if(r){A(r,{opacity:[0,1]},{duration:.4});A(eb.querySelectorAll('.ring p'),{opacity:[0,1],x:[16,0]},{delay:st(.08,{startDelay:.2})})}else A(eb.querySelectorAll('.sosbtn'),{opacity:[0,1]},{duration:.4})}
+}).observe(eb,{childList:true});
+// Tipos de emergencia aparecen en cascada
+document.addEventListener('click',e=>{if(e.target.closest('#sos'))requestAnimationFrame(()=>A($$('#ty button'),{opacity:[0,1],y:[14,0],scale:[.9,1]},{...sp,delay:st(.06)}))});
+
+loginIn();
+}
+</script>
+<style>
+/* ===== Capa minimalista: superficies planas, una tipografía, color solo donde importa ===== */
+:root{--bg:light-dark(#f7f8fa,#0b1120);--card:light-dark(#fff,#121a2c);--line:light-dark(#e6e9ef,#212b42);--soft:light-dark(#f3f5f8,#18213a);--ink:light-dark(#0f172a,#e8ecf4);--mut:light-dark(#64708a,#8e9ab3)}
+body{background:var(--bg)}
+h1,h2,h3,.big,.blood,.lg-brand b,.sosbtn,.av{font-family:"Inter Tight",Inter,sans-serif!important;font-weight:600!important;letter-spacing:-.015em}
+.card h2{font-size:20px}.card h3{font-size:16px}
+.top{background:var(--card);color:var(--ink);border-radius:0;border-bottom:1px solid var(--line);box-shadow:none;padding:14px 16px}
+.top h1{font-size:17px}.top small{color:var(--mut);opacity:1}
+.role{background:var(--soft)}.role button{color:var(--mut)}.role button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(15,23,42,.12)}
+.out{background:transparent;color:var(--mut);border:1px solid var(--line)}
+.demo{background:none;border:0;padding:0;margin-top:6px;color:var(--mut);font-size:12px}
+.alertbar{background:var(--red);box-shadow:none;border-radius:12px}
+.card{border-radius:16px;box-shadow:none;padding:20px}
+.ib{width:auto;height:auto;background:none;border-radius:0;color:var(--mut)}
+.ib svg.lucide{width:17px;height:17px}
+.sh{gap:8px}
+.hero{background:var(--card);padding-left:20px;min-height:0}
+.hero::after,.hero .hero-ic{display:none}
+.hero-ic.big,.hero-ic.big.ok{background:var(--soft);color:var(--ink);box-shadow:none;width:56px;height:56px;border-radius:16px}
+.hero-ic.big.ok{color:var(--green)}
+.btn,.btn.pri,.btn.grn,.btn.red{box-shadow:none;border-radius:12px;font-weight:500}
+.btn svg.lucide{display:none}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.yn button{font-weight:500}
+.chips label{background:transparent}
+.chips label:has(input:checked){background:var(--soft);border-color:var(--ink);font-weight:500}
+input[type=text],input[type=tel],input[type=date],input[type=time],select,textarea,.inp input{background:var(--card);border-radius:10px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
+.carne{background:#0b1f4d;border-radius:18px;box-shadow:none}
+.carne::after{display:none}
+.carne::before{height:3px;background:var(--green)}
+.ctop{font-weight:500;opacity:.7;font-size:12px}
+.av{box-shadow:none}
+.stat{box-shadow:none;border-radius:14px}
+.stat>svg.lucide{display:block}
+.card.hz{background:var(--card);border-top:3px solid var(--red);padding-top:20px}
+.card.calm{background:var(--card)}
+.sosbtn{background:var(--red);border:0;box-shadow:0 0 0 10px light-dark(#fdeceb,#3a1513);animation:none;font-size:20px;letter-spacing:.02em;margin:22px 0}
+.dh{background:var(--card);color:var(--ink);border-bottom:1px solid var(--line)}
+.dh div{color:var(--mut);opacity:1!important}
+details.p{border-radius:12px}
+details.p .ib{display:none}
+.tag{border-radius:6px}
+nav.tabs{border-radius:0;box-shadow:none}
+nav.tabs button[aria-current=page]{background:transparent;color:var(--ink)!important}
+nav.tabs button[aria-current=page]::after{width:4px;height:4px;border-radius:50%;background:var(--ink)}
+nav.tabs svg.lucide{width:21px;height:21px;stroke-width:1.75}
+.toast{border-radius:10px}
+.login::before,.lg-art::after{display:none}
+.lg-art{background:#0b1f4d}
+.fi{background:rgba(255,255,255,.08);border-radius:10px}
+.lg-card{box-shadow:0 12px 32px -20px rgba(15,23,42,.35);border-radius:18px}
+.lg-card h2{font-size:22px}
+.lg-sos{border-radius:14px}
+.fi.red{background:light-dark(#fdeceb,#3a1513)}
+svg.lucide{stroke-width:1.75}
+</style>
+<style>
+.map{height:320px;border-radius:12px;overflow:hidden;border:1px solid var(--line);margin-top:10px;background:var(--soft)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:13px;color:var(--mut)}
+.legend span{display:flex;align-items:center;gap:6px}
+.lg-d{width:10px;height:10px;border-radius:50%;display:inline-block}
+.lg-l{width:18px;height:0;border-top:3px dashed #3f9e22;display:inline-block}
+.mk-lbl{font:600 11px/1 Inter,sans-serif;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px;white-space:nowrap;pointer-events:none}
+.mk-lbl.mp{background:#3f9e22;color:#fff;border-color:#3f9e22}
+.mk-p{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:600 10px Inter,sans-serif;color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);cursor:pointer}
+.mk-p.ok{background:#3f9e22}.mk-p.help{background:#D7261E;animation:hp 1.2s infinite}
+@keyframes hp{50%{box-shadow:0 0 0 8px rgba(215,38,30,.25)}}
+.maplibregl-popup-content{font:14px/1.4 Inter,sans-serif;border-radius:10px;padding:10px 12px;background:var(--card);color:var(--ink)}
+.maplibregl-popup-tip{border-top-color:var(--card)!important;border-bottom-color:var(--card)!important}
+.map-err{display:grid;place-items:center;height:100%;color:var(--mut);font-size:14px;padding:20px;text-align:center}
+</style>
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script>
+{
+// Mapa con MapLibre GL JS (github.com/maplibre/maplibre-gl-js). Plano esquemático en coordenadas locales, sin mapa base externo.
+const el=document.getElementById('map');let map=null,pm=[];
+const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+const B=[[0,0],[.00054,0],[.00054,.00032],[0,.00032],[0,0]];
+const EXM=[.00027,0],EXE=[.00054,.00024],MP=[.00098,-.00014];
+const circ=(c,r,n=40)=>{const a=[];for(let i=0;i<=n;i++){const t=i/n*2*Math.PI;a.push([c[0]+r*Math.cos(t),c[1]+r*Math.sin(t)])}return a};
+const F=(kind,type,coordinates)=>({type:'Feature',properties:{kind},geometry:{type,coordinates}});
+const FC={type:'FeatureCollection',features:[
+ F('mp','Polygon',[circ(MP,.00009)]),
+ F('building','Polygon',[B]),
+ F('hall','LineString',[[.00006,.00016],[.00048,.00016]]),
+ F('route','LineString',[[.00027,.00016],EXM,[.00027,-.00014],[MP[0]-.00009,MP[1]]]),
+ F('route','LineString',[[.00048,.00016],[.00048,.00024],EXE,[.00078,.00024],[MP[0],MP[1]+.00009]]),
+ F('exit','Point',EXM),F('exit','Point',EXE),
+ F('ext','Point',[.00008,.00026]),F('ext','Point',[.00046,.00028]),F('ext','Point',[.00030,.00004]),
+ F('bot','Point',[.00018,.00026])]};
+function style(){const d=dark();return{version:8,sources:{plan:{type:'geojson',data:FC}},layers:[
+ {id:'bg',type:'background',paint:{'background-color':d?'#0f172a':'#f3f5f8'}},
+ {id:'mp',type:'fill',source:'plan',filter:['==',['get','kind'],'mp'],paint:{'fill-color':'#3f9e22','fill-opacity':.15}},
+ {id:'mpl',type:'line',source:'plan',filter:['==',['get','kind'],'mp'],paint:{'line-color':'#3f9e22','line-width':1.5}},
+ {id:'bf',type:'fill',source:'plan',filter:['==',['get','kind'],'building'],paint:{'fill-color':d?'#1e293b':'#ffffff'}},
+ {id:'bl',type:'line',source:'plan',filter:['==',['get','kind'],'building'],paint:{'line-color':d?'#475569':'#94a3b8','line-width':2}},
+ {id:'hall',type:'line',source:'plan',filter:['==',['get','kind'],'hall'],paint:{'line-color':d?'#334155':'#e2e8f0','line-width':8}},
+ {id:'route',type:'line',source:'plan',filter:['==',['get','kind'],'route'],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#3f9e22','line-width':3,'line-dasharray':[1.5,1.5]}},
+ {id:'exit',type:'circle',source:'plan',filter:['==',['get','kind'],'exit'],paint:{'circle-radius':7,'circle-color':'#3f9e22','circle-stroke-color':'#fff','circle-stroke-width':2}},
+ {id:'ext',type:'circle',source:'plan',filter:['==',['get','kind'],'ext'],paint:{'circle-radius':5,'circle-color':'#D7261E','circle-stroke-color':'#fff','circle-stroke-width':1.5}},
+ {id:'bot',type:'circle',source:'plan',filter:['==',['get','kind'],'bot'],paint:{'circle-radius':5,'circle-color':'#2563eb','circle-stroke-color':'#fff','circle-stroke-width':1.5}}]}}
+const lbl=(t,c,cls='',off=[0,-16])=>{const d=document.createElement('div');d.className='mk-lbl '+cls;d.textContent=t;return new maplibregl.Marker({element:d,offset:off}).setLngLat(c).addTo(map)};
+function init(){
+ if(!window.maplibregl){el.innerHTML='<div class="map-err">No se pudo cargar el mapa en este momento.</div>';return}
+ map=new maplibregl.Map({container:el,style:style(),bounds:[[-.0001,-.00026],[.00112,.00042]],fitBoundsOptions:{padding:20},attributionControl:false,dragRotate:false,pitchWithRotate:false,maxZoom:20});
+ map.touchZoomRotate.disableRotation();
+ map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
+ map.on('load',()=>{lbl('Edificio',[.00027,.00032],'',[0,-12]);lbl('Salida principal',EXM,'',[0,18]);lbl('Salida de emergencia',EXE,'',[0,-16]);lbl('Punto de reunión',[MP[0],MP[1]-.00009],'mp',[0,14]);upd()});
+ const pop=(layer,txt)=>map.on('click',layer,e=>new maplibregl.Popup({offset:8}).setLngLat(e.lngLat).setText(txt).addTo(map));
+ pop('ext','Extintor (ubicación de ejemplo)');pop('bot','Botiquín (ubicación de ejemplo)');pop('exit','Salida');
+}
+// Posición de cada persona según la ubicación que reportó
+const hash=n=>{let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))>>>0;return h};
+function spot(p){const h=hash(p.id+p.n),a=(h%360)*Math.PI/180,rr=((h>>8)%100)/100;
+ const L=p.loc||'';
+ if(L==='Punto de reunión')return[MP[0]+Math.cos(a)*.00006*rr,MP[1]+Math.sin(a)*.00006*rr];
+ if(/^Piso/.test(L)){const f=+L.slice(-1)||1;return[.00005+(f-1)*.00011+(rr-.5)*.00004,.00008+((h>>4)%16)/16*.00018]}
+ if(/Escaleras/.test(L))return[EXE[0]-.00004+(rr*.00003),EXE[1]-.00003+((h>>3)%10)*.000006];
+ if(/Fuera/.test(L))return[.00075+(rr-.5)*.0001,.0003+((h>>5)%10)*.00001];
+ return null}
+function upd(){
+ if(!map&&el.offsetWidth)init();if(!map)return;map.resize();
+ pm.forEach(m=>m.remove());pm=[];
+ const br=window.__br||{},em=br.emer,coo=br.role!=='col';
+ document.getElementById('lgPeople').hidden=!(em&&coo);
+ const st=document.getElementById('mapSt');
+ if(!em){st.textContent='';return}
+ const rep=(br.P||[]).filter(p=>p.est!=='none'&&spot(p));
+ st.textContent=coo?rep.length+' personas en el mapa':'';
+ if(!coo||!map.loaded())return;
+ rep.forEach(p=>{const d=document.createElement('div');d.className='mk-p '+p.est;d.textContent=p.n.split(' ').slice(0,2).map(w=>w[0]).join('');d.setAttribute('aria-label',p.n);
+  const pp=new maplibregl.Popup({offset:14}).setText(`${p.n} · ${p.est==='ok'?'a salvo':'necesita ayuda'} · ${p.loc}${p.locd?' · '+p.locd:''}`);
+  pm.push(new maplibregl.Marker({element:d}).setLngLat(spot(p)).setPopup(pp).addTo(map))});
+}
+window.__brMapUpd=upd;
+}
+</script>
+<style>
+/* ===== Estilo shadcn/ui (github.com/shadcn-ui/ui): paleta zinc, radios de 0.625rem, foco con anillo, componentes sobrios ===== */
+:root{--radius:10px;--bg:light-dark(#ffffff,#09090b);--card:light-dark(#ffffff,#0f0f12);--ink:light-dark(#09090b,#fafafa);--mut:light-dark(#71717a,#a1a1aa);--line:light-dark(#e4e4e7,#27272a);--soft:light-dark(#f4f4f5,#18181b);--ring:light-dark(#a1a1aa,#52525b)}
+body,button,input,select,textarea{font-family:Geist,Inter,system-ui,sans-serif}
+h1,h2,h3,.big,.blood,.lg-brand b,.sosbtn,.av{font-family:Geist,Inter,sans-serif!important;font-weight:600!important;letter-spacing:-.02em}
+body{font-size:15px}
+.app{max-width:600px}
+main{padding:20px 16px 100px}
+.card{border-radius:calc(var(--radius) + 4px);box-shadow:0 1px 2px rgba(0,0,0,.05);padding:22px}
+.card h2{font-size:19px}.card h3{font-size:15px}
+.muted{font-size:13.5px}
+label.f{font-size:13.5px;font-weight:500}
+input[type=text],input[type=tel],input[type=email],input[type=password],input[type=date],input[type=time],select,textarea,.inp input{height:40px;min-height:40px;font-size:15px;border-radius:8px;border:1px solid var(--line);background:transparent;box-shadow:0 1px 2px rgba(0,0,0,.04);transition:border-color .15s,box-shadow .15s}
+textarea{height:auto;min-height:76px}
+input:focus,select:focus,textarea:focus{border-color:var(--ring);box-shadow:0 0 0 3px light-dark(rgba(161,161,170,.35),rgba(82,82,91,.5))}
+@media(max-width:600px){input,select,textarea{font-size:16px!important}}
+.btn,.yn button,.iconbtn{height:40px;min-height:40px;padding:0 16px;border-radius:8px;font-size:14px;font-weight:500;border:1px solid var(--line);background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.btn:hover,.iconbtn:hover,.yn button:hover{background:var(--soft)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.pri:hover{opacity:.9;background:var(--ink)}
+.btn.red{background:#dc2626;border-color:#dc2626;color:#fff}.btn.grn{background:#16a34a;border-color:#16a34a;color:#fff}
+.btn.red:hover{background:#b91c1c}.btn.grn:hover{background:#15803d}
+.yn button[aria-pressed=true].si{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.yn button[aria-pressed=true].no{background:var(--soft);color:var(--ink);border-color:var(--ring)}
+.iconbtn{height:34px;min-height:34px;padding:0 12px;font-size:13px}
+.chips label{border-radius:8px;min-height:36px;padding:6px 12px;font-size:13.5px}
+.tag{border-radius:6px;font-size:12px;font-weight:500;padding:2px 8px}
+.tag.ok{background:light-dark(#f0fdf4,#052e16);color:light-dark(#15803d,#4ade80);border-color:light-dark(#bbf7d0,#14532d)}
+.tag.red{background:light-dark(#fef2f2,#450a0a);color:light-dark(#b91c1c,#f87171);border-color:light-dark(#fecaca,#7f1d1d)}
+.tag.warn{background:light-dark(#fffbeb,#451a03);color:light-dark(#b45309,#fbbf24);border-color:light-dark(#fde68a,#78350f)}
+.top{padding:12px 16px;backdrop-filter:saturate(1.4) blur(8px);background:light-dark(rgba(255,255,255,.85),rgba(9,9,11,.85))}
+.role{border-radius:8px;padding:3px}.role button{border-radius:6px;min-height:32px;font-size:13px;padding:6px 10px}
+.out{border-radius:8px;width:36px;height:36px}
+.stat{border-radius:var(--radius);padding:14px}.stat .big{font-size:26px}
+.plist li{padding:12px 0}
+.plist .av{background:var(--soft);color:var(--ink);box-shadow:none;font-size:13px}
+details.p{border-radius:var(--radius)}
+details.p summary{font-size:14.5px;font-weight:500}
+dialog{border-radius:calc(var(--radius) + 4px);border:1px solid var(--line);box-shadow:0 10px 38px -10px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,0,0,.5);backdrop-filter:blur(2px)}
+.dh{padding:18px 20px 12px;border-bottom:0}.db{padding:4px 20px 20px}
+nav.tabs{background:light-dark(rgba(255,255,255,.9),rgba(9,9,11,.9));backdrop-filter:blur(8px)}
+nav.tabs button{font-size:11.5px}
+.toast{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 10px 30px -12px rgba(0,0,0,.3);font-size:14px}
+.lg-card{border-radius:calc(var(--radius) + 4px);padding:24px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.lg-art{background:#09090b}
+.carne{background:#09090b;border:1px solid #27272a}
+.carne::before{height:2px;background:#16a34a}
+.sosbtn{background:#dc2626;box-shadow:0 0 0 10px light-dark(#fef2f2,#2a0a0a)}
+.card.hz{border-top:2px solid #dc2626}
+.alertbar{background:#dc2626}
+.map{border-radius:var(--radius)}
+.lnk{color:var(--ink);text-decoration:underline;text-underline-offset:4px;font-weight:500}
+.lg-sos a{color:#dc2626}
+</style>
+<style>
+/* Íconos Lucide (lucide.dev, licencia ISC) al estilo shadcn: 16 px, trazo 1.75, color del texto */
+.btn svg.lucide,.iconbtn svg.lucide{display:inline-block;width:16px;height:16px}
+.role button{display:inline-flex;align-items:center;gap:6px}.role svg.lucide{width:14px;height:14px}
+@media(max-width:400px){.role svg.lucide{display:none}}
+.tag{display:inline-flex;align-items:center;gap:4px}.tag svg.lucide{width:13px;height:13px}
+.alertbar svg.lucide{width:16px;height:16px}
+.search .inp input{padding-left:36px}.search .inp svg.lucide{width:16px;height:16px;left:11px}
+.stat>svg.lucide{position:absolute;right:12px;top:12px;width:16px;height:16px;color:var(--mut)}
+.dir span svg.lucide{width:16px;height:16px;color:var(--mut)}
+.kv dt svg.lucide{width:13px;height:13px}
+.ring p{margin:6px 0}
+</style>
+<style>
+/* Efectos de ingreso, recreados sin React: Aurora y Spotlight (React Bits / Aceternity), Dot Pattern, Orbiting Circles, Animated Beam y Border Beam (Magic UI) */
+.lg-art{isolation:isolate}
+.lg-art>*{position:relative;z-index:1}
+.lg-art>.aur,.lg-art>.spot{position:absolute;z-index:0;pointer-events:none}
+.aur{inset:-25%;background:radial-gradient(38% 32% at 22% 28%,rgba(22,163,74,.45),transparent 70%),radial-gradient(34% 30% at 78% 22%,rgba(37,99,235,.4),transparent 70%),radial-gradient(40% 36% at 58% 82%,rgba(220,38,38,.2),transparent 70%);filter:blur(48px);animation:aur 18s ease-in-out infinite alternate}
+@keyframes aur{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(4%,-3%) rotate(8deg)}100%{transform:translate(-4%,3%) rotate(-6deg)}}
+.spot{inset:0;background:radial-gradient(360px circle at var(--mx,35%) var(--my,25%),rgba(255,255,255,.09),transparent 60%);transition:background .1s}
+.lg-art::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background-image:radial-gradient(rgba(255,255,255,.2) 1px,transparent 1.2px);background-size:18px 18px;-webkit-mask-image:radial-gradient(ellipse 70% 60% at 50% 45%,#000 20%,transparent 75%);mask-image:radial-gradient(ellipse 70% 60% at 50% 45%,#000 20%,transparent 75%)}
+.orbit{position:relative;width:240px;height:240px;margin:20px auto 18px}
+@media(max-width:420px){.orbit{transform:scale(.82);margin:6px auto 0}}
+.beams{position:absolute;inset:0;width:100%;height:100%}
+.ring{fill:none;stroke:rgba(255,255,255,.12);stroke-dasharray:3 5}
+.bm-b{stroke:rgba(255,255,255,.1);stroke-width:1.5}
+.bm{stroke:#4ade80;stroke-width:2;stroke-linecap:round;stroke-dasharray:14 80;stroke-dashoffset:14;animation:beam 1.8s ease-in infinite}
+@keyframes beam{to{stroke-dashoffset:-66}}
+.core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 0 22px rgba(22,163,74,.55))}
+.node,.sat>span{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(6px);color:#fff}
+.node{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) translate(var(--x),var(--y))}
+.node svg.lucide,.sat svg.lucide{width:18px;height:18px}
+.spin{position:absolute;inset:0;animation:spin 40s linear infinite}
+.sat{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(var(--a)) translateY(-104px) rotate(calc(-1 * var(--a)))}
+.sat>span{width:32px;height:32px;border-radius:50%;animation:spin 40s linear infinite reverse}
+.sat svg.lucide{width:15px;height:15px;opacity:.85}
+@keyframes spin{to{transform:rotate(360deg)}}
+@property --bb{syntax:'<angle>';inherits:false;initial-value:0deg}
+.lg-card{position:relative}
+.lg-card::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.5px;pointer-events:none;background:conic-gradient(from var(--bb),transparent 0 72%,#16a34a 84%,#60a5fa 92%,transparent 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:bbeam 6s linear infinite}
+@keyframes bbeam{to{--bb:360deg}}
+</style>
+<script>
+{const art=document.querySelector('.lg-art'),sp=art&&art.querySelector('.spot');
+ if(art&&sp)art.addEventListener('pointermove',e=>{const r=art.getBoundingClientRect();sp.style.setProperty('--mx',(e.clientX-r.left)+'px');sp.style.setProperty('--my',(e.clientY-r.top)+'px')});}
+</script>
+<style>
+/* ===== Liquid glass: fondo ambiental suave + tarjetas translúcidas con desenfoque, brillo especular y borde de luz ===== */
+:root{--amb:radial-gradient(42% 32% at 12% 8%,light-dark(rgba(22,163,74,.20),rgba(22,163,74,.24)),transparent 70%),radial-gradient(38% 32% at 92% 28%,light-dark(rgba(37,99,235,.18),rgba(37,99,235,.28)),transparent 70%),radial-gradient(48% 36% at 45% 98%,light-dark(rgba(220,38,38,.10),rgba(220,38,38,.14)),transparent 70%),radial-gradient(30% 25% at 70% 60%,light-dark(rgba(14,165,233,.10),rgba(14,165,233,.12)),transparent 70%);
+ --glass:light-dark(rgba(255,255,255,.52),rgba(28,28,32,.48));--gl-edge:light-dark(rgba(255,255,255,.75),rgba(255,255,255,.09));--gl-spec:linear-gradient(140deg,light-dark(rgba(255,255,255,.65),rgba(255,255,255,.07)) 0%,transparent 42%)}
+html{background:var(--bg)}
+body{background:transparent}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:var(--amb),var(--bg);pointer-events:none}
+.card,.card.hz,.card.calm,.card.hero,.stat,.lg-card,.lg-sos,dialog,.toast,details.p{
+ background:var(--gl-spec),var(--glass);
+ -webkit-backdrop-filter:blur(20px) saturate(1.7);backdrop-filter:blur(20px) saturate(1.7);
+ border:1px solid var(--gl-edge);
+ box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.95),rgba(255,255,255,.10)),inset 0 0 0 1px light-dark(rgba(255,255,255,.25),rgba(255,255,255,.02)),inset 0 -10px 24px -18px light-dark(rgba(15,23,42,.12),rgba(0,0,0,.5)),0 10px 34px -14px light-dark(rgba(15,23,42,.22),rgba(0,0,0,.7))}
+.card.hz{border-top:2px solid #dc2626}
+details.p{box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.9),rgba(255,255,255,.08))}
+dialog{background:var(--gl-spec),light-dark(rgba(255,255,255,.78),rgba(24,24,27,.78))}
+.dh{background:transparent}
+.toast{background:var(--gl-spec),light-dark(rgba(255,255,255,.8),rgba(24,24,27,.8))}
+.carne{background:linear-gradient(140deg,rgba(255,255,255,.14),transparent 40%),rgba(9,9,11,.82);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 18px 40px -18px rgba(0,0,0,.6)}
+.top,nav.tabs{background:light-dark(rgba(255,255,255,.55),rgba(18,18,22,.55));-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);border-color:var(--gl-edge)}
+.top{box-shadow:inset 0 -1px 0 light-dark(rgba(15,23,42,.06),rgba(255,255,255,.05))}
+nav.tabs{box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.9),rgba(255,255,255,.08))}
+.role{background:light-dark(rgba(15,23,42,.06),rgba(255,255,255,.06))}
+input[type=text],input[type=tel],input[type=email],input[type=password],input[type=date],input[type=time],select,textarea,.inp input{background:light-dark(rgba(255,255,255,.65),rgba(0,0,0,.22))}
+.btn,.yn button,.iconbtn,.chips label{background:light-dark(rgba(255,255,255,.6),rgba(255,255,255,.05))}
+.btn.pri{background:var(--ink)}.btn.red{background:#dc2626}.btn.grn{background:#16a34a}
+.yn button[aria-pressed=true].si{background:var(--ink)}
+.plist li{border-bottom-color:light-dark(rgba(15,23,42,.07),rgba(255,255,255,.06))}
+.map{border-color:var(--gl-edge)}
+.login{background:var(--amb),var(--bg)}
+.lg-card{background:var(--gl-spec),light-dark(rgba(255,255,255,.62),rgba(24,24,27,.55))}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.card,.stat,.lg-card,dialog,.toast,details.p{background:var(--card)}}
+</style>
+<dialog id="sosDlg" class="sosd" aria-labelledby="sosT">
+  <div class="sd-h"><span class="fi"><i data-lucide="siren"></i></span><div><h2 id="sosT">Emergencia</h2><small>Elija qué necesita hacer</small></div><button class="sd-x" id="sosX" aria-label="Cerrar"><i data-lucide="x"></i></button></div>
+  <div class="sd-b">
+    <a class="sd-call" href="tel:911"><i data-lucide="phone-call"></i><span><b>Llamar al 911</b><small>Si el teléfono no marca, digite 911 manualmente</small></span></a>
+    <form id="sosF" class="sd-f">
+      <h3>Avisar a la brigada</h3>
+      <p class="muted" style="margin:-4px 0 10px">Ningún dato es obligatorio. Envíe el aviso aunque no sepa los detalles.</p>
+      <button class="btn red" type="submit" id="sosSend" style="width:100%;height:48px;font-size:15px"><i data-lucide="send"></i> Enviar aviso ahora</button>
+      <p class="sd-ok" id="sosOk" hidden><i data-lucide="circle-check"></i><span></span></p>
+      <div class="sd-loc">
+        <button type="button" class="btn" id="sosGeo" style="width:100%"><i data-lucide="map-pin"></i> Compartir mi ubicación</button>
+        <p id="sosGeoMsg" class="sd-gm" hidden></p>
+      </div>
+      <p class="sd-opt">Detalles opcionales</p>
+      <div class="sd-ty" role="radiogroup" aria-label="Tipo de emergencia">
+        <label><input type="radio" name="st" value="Sismo"><span><i data-lucide="activity"></i>Sismo</span></label>
+        <label><input type="radio" name="st" value="Incendio"><span><i data-lucide="flame"></i>Incendio</span></label>
+        <label><input type="radio" name="st" value="Emergencia médica"><span><i data-lucide="heart-pulse"></i>Médica</span></label>
+        <label><input type="radio" name="st" value="Otra"><span><i data-lucide="triangle-alert"></i>Otra</span></label>
+      </div>
+      <div class="grid2">
+        <div><label class="f" for="sosP">¿Dónde?</label><select id="sosP"><option value="">Sin indicar</option><option>Piso 1</option><option>Piso 2</option><option>Piso 3</option><option>Piso 4</option><option>Piso 5</option><option>Fuera del edificio</option></select></div>
+        <div><label class="f" for="sosN">Su nombre</label><input type="text" id="sosN" placeholder="Opcional"></div>
+      </div>
+      <label class="f" for="sosD">Qué está pasando</label><input type="text" id="sosD" placeholder="Ej.: persona desmayada en la sala de capacitación">
+      <button class="btn" type="submit" id="sosUpd" style="width:100%;margin-top:14px" hidden><i data-lucide="refresh-cw"></i> Actualizar aviso con estos detalles</button>
+    </form>
+    <div class="sd-g"><h3>Mientras llega ayuda</h3><div id="sosG"></div></div>
+  </div>
+</dialog>
+<style>
+.lg-sos{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;border-radius:14px;background:#dc2626!important;color:#fff;cursor:pointer;box-shadow:0 12px 30px -12px rgba(220,38,38,.75),inset 0 1px 0 rgba(255,255,255,.25)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation:sosr 2.4s ease-in-out infinite}
+.lg-sos:focus-visible{outline:3px solid #fca5a5;outline-offset:3px}
+.lg-sos .fi{background:rgba(255,255,255,.18)!important;color:#fff}
+.lg-sos b{font-size:16px;color:#fff}.lg-sos small{color:rgba(255,255,255,.88)!important}
+.lg-sos .chv{margin-left:auto;width:18px;height:18px}
+@keyframes sosr{50%{box-shadow:0 0 0 6px rgba(220,38,38,.18),0 12px 30px -12px rgba(220,38,38,.75),inset 0 1px 0 rgba(255,255,255,.25)}}
+@media(max-width:819px){.lg-sos{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:auto;z-index:45}.lg-form{padding-bottom:96px}}
+.sosd{padding:0;max-width:min(480px,94vw);width:100%;border-radius:18px;border:1px solid var(--line);background:var(--card)!important;color:var(--ink)}
+.sd-h{display:flex;align-items:center;gap:12px;padding:16px 18px;background:#dc2626;color:#fff}
+.sd-h .fi{background:rgba(255,255,255,.18);color:#fff}
+.sd-h h2{font-size:20px;color:#fff}.sd-h small{opacity:.85}
+.sd-x{margin-left:auto;width:40px;height:40px;border-radius:10px;border:0;background:rgba(255,255,255,.15);color:#fff;display:grid;place-items:center;cursor:pointer}
+.sd-b{padding:16px 18px 20px;display:grid;gap:16px;max-height:75vh;overflow:auto}
+.sd-call{display:flex;align-items:center;gap:12px;padding:14px;border-radius:12px;border:2px solid #dc2626;color:var(--ink);text-decoration:none}
+.sd-call>svg.lucide{width:26px;height:26px;color:#dc2626}
+.sd-call b{display:block;font-size:17px}.sd-call small{color:var(--mut);font-size:13px}
+.sd-f h3,.sd-g h3{font-size:15px;margin-bottom:8px}
+.sd-ty{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+@media(max-width:400px){.sd-ty{grid-template-columns:repeat(2,1fr)}}
+.sd-ty input{position:absolute;opacity:0}
+.sd-ty span{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border:1px solid var(--line);border-radius:10px;font-size:13px;font-weight:500;cursor:pointer}
+.sd-ty input:checked+span{border-color:#dc2626;background:light-dark(#fef2f2,#2a0a0a);color:light-dark(#b91c1c,#f87171)}
+.sd-ty input:focus-visible+span{outline:3px solid #6aa7ff}
+.sd-ok{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:10px;background:light-dark(#f0fdf4,#052e16);color:light-dark(#15803d,#4ade80);font-size:14px}
+.sd-loc{margin-top:12px}
+.sd-opt{margin:16px 0 8px;font-size:12px;font-weight:600;color:var(--mut);text-transform:none;border-top:1px solid var(--line);padding-top:14px}
+.sd-gm{display:flex;gap:8px;align-items:flex-start;margin:8px 0 0;padding:10px 12px;border-radius:10px;font-size:13.5px;background:var(--soft);color:var(--ink)}
+.sd-gm.good{background:light-dark(#f0fdf4,#052e16);color:light-dark(#15803d,#4ade80)}
+.sd-gm a{color:inherit;font-weight:600}
+#sosGeo.on{border-color:#16a34a;color:light-dark(#15803d,#4ade80)}
+.sd-g details{border:1px solid var(--line);border-radius:10px;margin-bottom:6px}
+.sd-g summary{padding:12px;font-weight:500;cursor:pointer;min-height:44px}
+.sd-g ol{margin:0;padding:0 14px 12px 30px;font-size:14px}
+</style>
+<script>
+{const d=document.getElementById('sosDlg'),f=document.getElementById('sosF'),ok=document.getElementById('sosOk');
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ document.getElementById('sosBtn').onclick=()=>{ok.hidden=true;sent=false;f.reset();document.getElementById('sosUpd').hidden=true;document.getElementById('sosSend').innerHTML='<i data-lucide="send"></i> Enviar aviso ahora';gm.hidden=true;geo=null;gb.classList.remove('on');const pr=window.__brPR||[];
+  document.getElementById('sosG').innerHTML=pr.map(([t,st])=>`<details><summary>${esc(t)}</summary><ol>${st.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details>`).join('');
+  d.showModal()};
+ document.getElementById('sosX').onclick=()=>d.close();
+ let geo=null;const gb=document.getElementById('sosGeo'),gm=document.getElementById('sosGeoMsg');
+ const say=(t,good,link)=>{gm.hidden=false;gm.className='sd-gm'+(good?' good':'');gm.textContent=t;if(link){const a=document.createElement('a');a.href=link;a.textContent=' Ver en el mapa';a.target='_blank';a.rel='noopener';gm.appendChild(a)}};
+ gb.onclick=()=>{geo=null;gb.classList.remove('on');
+  if(!('geolocation' in navigator)){say('Este dispositivo no permite compartir la ubicación. Indique el piso en los detalles de abajo.');return}
+  say('Buscando su ubicación…');
+  try{navigator.geolocation.getCurrentPosition(p=>{geo={lat:p.coords.latitude,lng:p.coords.longitude,acc:Math.round(p.coords.accuracy)};gb.classList.add('on');
+    say(`Ubicación lista (precisión ±${geo.acc} m). Dentro del edificio el GPS no distingue pisos: indíquelo en los detalles de abajo.`,true,`https://www.google.com/maps?q=${geo.lat},${geo.lng}`)},
+   e=>say(e.code===1?'No se dio permiso para usar la ubicación. Puede activarlo en el navegador, o indicar el piso en los detalles de abajo.':'No se pudo obtener la ubicación (en esta vista previa el navegador la bloquea). Indique el piso en los detalles de abajo.'),
+   {enableHighAccuracy:true,timeout:10000,maximumAge:30000})}
+  catch(err){say('No se pudo obtener la ubicación en esta vista previa. Indique el piso en los detalles de abajo.')}};
+ d.addEventListener('click',e=>{if(e.target===d)d.close()});
+ let sent=false;
+ f.onsubmit=e=>{e.preventDefault();const c=f.querySelector('input[name=st]:checked'),t=c?c.value:'Tipo sin indicar',p=document.getElementById('sosP').value||'ubicación sin indicar';
+  const h=new Date().toLocaleTimeString('es-CR',{hour:'2-digit',minute:'2-digit'});const c2=f.querySelector('input[name=st]:checked');
+  const sendB=document.getElementById('sosSend');sendB.disabled=true;
+  (window.__brAviso?window.__brAviso({tipo:c2?c2.value:null,piso:document.getElementById('sosP').value||null,nombre:document.getElementById('sosN').value.trim(),detalle:(sent?'Actualización: ':'')+document.getElementById('sosD').value.trim(),lat:geo&&geo.lat,lng:geo&&geo.lng,acc:geo&&geo.acc}):Promise.reject(new Error('sin conexión')))
+  .then(()=>{ok.className='sd-ok';ok.querySelector('span').textContent=`${sent?'Aviso actualizado':'Aviso enviado'} ${h}: ${t} · ${p}${geo?` · con ubicación GPS (±${geo.acc} m)`:''}. Los brigadistas con la app abierta lo reciben al instante.`;sent=true;ok.hidden=false;document.getElementById('sosUpd').hidden=false;sendB.innerHTML='<i data-lucide="circle-check"></i> Aviso enviado';ok.scrollIntoView({block:'nearest'})})
+  .catch(err=>{console.error(err);ok.className='sd-ok bad';ok.querySelector('span').textContent='No se pudo enviar el aviso. Llame al 911 o avise a un brigadista en persona.';ok.hidden=false})
+  .finally(()=>{sendB.disabled=false});
+  return;};
+}
+</script>
+<style>
+/* Panel de ingreso en azul rey (la versión verde bosque queda guardada para volver a ella) */
+.lg-art{background:linear-gradient(160deg,#2449d8 0%,#1e3aa8 50%,#14266e 100%)!important}
+.aur{background:radial-gradient(38% 32% at 20% 25%,rgba(96,165,250,.35),transparent 70%),radial-gradient(34% 30% at 82% 18%,rgba(34,211,238,.22),transparent 70%),radial-gradient(40% 36% at 60% 85%,rgba(74,222,128,.16),transparent 70%)}
+.lg-art::before{background-image:radial-gradient(rgba(219,234,254,.24) 1px,transparent 1.2px)}
+.core svg rect,.lg-brand svg rect{fill:#22c55e}
+.core{filter:drop-shadow(0 0 24px rgba(74,222,128,.5))}
+.node,.sat>span{background:rgba(219,234,254,.1);border-color:rgba(219,234,254,.22)}
+.fi{background:rgba(219,234,254,.12)}
+.bm{stroke:#86efac}
+</style>
+<style>
+/* Distribución del panel: marca arriba, órbita como punto focal al centro, funciones abajo en tres tarjetas */
+.orbit::before{content:"";position:absolute;inset:-46px;border-radius:50%;background:radial-gradient(circle,rgba(74,222,128,.20),rgba(96,165,250,.08) 45%,transparent 68%);pointer-events:none}
+.ring{stroke:rgba(219,234,254,.18)}
+@media(min-width:820px){
+ .lg-art{display:grid!important;grid-template-rows:auto minmax(0,1fr) auto;align-content:stretch;gap:20px;min-height:100vh;padding:44px clamp(32px,4vw,60px)!important}
+ .lg-brand{align-self:start}
+ .orbit{place-self:center;margin:0;transform:scale(1.4)}
+ .lg-feat{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-self:end}
+ .lg-feat li{flex-direction:column;align-items:flex-start;gap:10px;padding:16px;border-radius:14px;background:rgba(219,234,254,.07);border:1px solid rgba(219,234,254,.16);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+ .lg-feat b{font-size:14.5px}.lg-feat small{font-size:12.5px;line-height:1.4}
+}
+@media(min-width:820px) and (min-height:820px){.orbit{transform:scale(1.6)}}
+@media(min-width:820px) and (max-height:700px){.orbit{transform:scale(1.1)}}
+@media(max-width:819px){.lg-art{text-align:left}.orbit{margin:8px auto 4px}}
+</style>
+<style>
+.covl{display:grid;gap:6px;margin-top:10px}
+.cov{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:light-dark(rgba(255,255,255,.5),rgba(255,255,255,.03));border:1px solid var(--line)}
+.cov-p{font-weight:600;font-size:13.5px}
+.cov-b{display:flex;flex-wrap:wrap;gap:6px}
+.chipn{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 8px 3px 3px;border-radius:999px;background:var(--soft);border:1px solid var(--line)}
+.chipn::before{content:"";display:none}
+.chipn{font-variant-caps:normal}
+.chipn small{font-weight:500;color:var(--mut)}
+.db .muted svg.lucide{width:14px;height:14px;vertical-align:-2px}
+</style>
+<dialog id="qrDlg" class="qrd" aria-labelledby="qrT">
+  <div class="qr-h"><h2 id="qrT">Ingresar a la app</h2><button class="sd-x qx" id="qrX" aria-label="Cerrar"><i data-lucide="x"></i></button></div>
+  <p class="muted" style="margin:0 0 14px">Escanee el código con la cámara del celular.</p>
+  <div class="qr-box"><div id="qrC" class="qr-c"></div><span class="qr-logo"><svg width="34" height="34" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#22c55e"/><circle cx="21" cy="9" r="3.2" fill="#fff"/><path d="M19 13l-5 6 4 2-3 9M19 13l4 6 5 1M18 21l6 3 1 7" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+  <p class="qr-url" id="qrU"></p>
+  <button class="btn" id="qrCopy" style="width:100%"><i data-lucide="copy"></i> Copiar enlace</button>
+  <ol class="qr-steps"><li>Escanee el código o abra el enlace.</li><li>Ingrese con su correo de la cooperativa.</li><li>Los brigadistas entran directo a la vista de brigada.</li></ol>
+</dialog>
+<style>
+.qrd{padding:20px;max-width:min(380px,92vw);width:100%;border-radius:20px;border:1px solid var(--line);background:var(--card)!important;color:var(--ink);text-align:center}
+.qr-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+.qr-h h2{font-size:20px}
+.qx{background:var(--soft)!important;color:var(--ink)!important}
+.qr-box{position:relative;background:#fff;border-radius:16px;padding:14px;border:1px solid var(--line);width:min(260px,70vw);margin:0 auto 12px}
+.qr-c svg{display:block;width:100%;height:auto;shape-rendering:crispEdges}
+.qr-logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;padding:4px;border-radius:12px;line-height:0}
+.qr-url{font-size:12px;color:var(--mut);word-break:break-all;margin:0 0 12px}
+.qr-steps{text-align:left;font-size:13.5px;color:var(--mut);margin:14px 0 0;padding-left:20px}
+.qr-steps li{margin-bottom:4px}
+.qr-trg{cursor:pointer;border-radius:12px;transition:transform .15s}
+.qr-trg:hover{transform:scale(1.05)}.core.qr-trg,.core.qr-trg:hover{transform:translate(-50%,-50%)}.core.qr-trg:hover{transform:translate(-50%,-50%) scale(1.06)}.qr-trg:focus-visible{outline:3px solid #6aa7ff;outline-offset:3px}
+</style>
+<script>
+{const d=document.getElementById('qrDlg');
+ const open=()=>{const u=location.origin;document.getElementById('qrU').textContent=u;const c=document.getElementById('qrC');
+  if(!c.firstChild){try{const q=qrcode(0,'M');q.addData(u);q.make();c.innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){c.textContent='No se pudo generar el código.'}}
+  if(!d.open)d.showModal()};
+ document.querySelectorAll('.sign>svg, .lg-brand>svg, .core').forEach(el=>{el.classList.add('qr-trg');el.setAttribute('role','button');el.setAttribute('tabindex','0');el.setAttribute('aria-label','Mostrar código QR para ingresar a la app');
+  el.addEventListener('click',e=>{e.stopPropagation();open()});el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}})});
+ document.getElementById('qrX').onclick=()=>d.close();
+ d.addEventListener('click',e=>{if(e.target===d)d.close()});
+ document.getElementById('qrCopy').onclick=()=>{try{navigator.clipboard.writeText(location.origin).then(()=>{const t=document.getElementById('toast');if(t){t.textContent='Enlace copiado';t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2000)}},()=>{})}catch(e){}};
+}
+</script>
+<style>
+.whoB{display:flex;align-items:center;gap:8px;min-width:0}
+.who-n{font-size:13px;font-weight:500;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:420px){.who-n{display:none}}
+.lg-msg{margin:12px 0 0;padding:10px 12px;border-radius:10px;font-size:13.5px;background:light-dark(#fef2f2,#2a0a0a);color:light-dark(#b91c1c,#f87171)}
+.lg-msg.ok{background:light-dark(#f0fdf4,#052e16);color:light-dark(#15803d,#4ade80)}
+#lgB{margin-top:12px}
+.sd-ok.bad{background:light-dark(#fef2f2,#2a0a0a);color:light-dark(#b91c1c,#f87171)}
+.btn:disabled{opacity:.6;pointer-events:none}
+</style>
+</body>
+</html>
