@@ -126,7 +126,7 @@ textarea{min-height:70px;resize:vertical}
   <div class="card hero">
     <span class="hero-ic"><i data-lucide="clipboard-list"></i></span>
     <h2>Mi ficha de emergencia</h2>
-    <p class="muted">Esta información solo se usa para atender emergencias y evacuaciones. Puedes actualizarla o borrarla cuando quieras.</p>
+    <p class="muted">Esta información solo se usa para atender emergencias y evacuaciones. Puede actualizarla o borrarla cuando quiera.</p>
   </div>
   <div class="card">
     <h3 class="sh"><span class="ib"><i data-lucide="shield-check"></i></span>Consentimiento</h3>
@@ -175,6 +175,7 @@ textarea{min-height:70px;resize:vertical}
       <h3 class="sh"><span class="ib"><i data-lucide="shield-plus"></i></span>Brigada</h3>
       <label class="f">Capacitaciones que tengo</label>
       <div class="chips" id="iCap"></div>
+      <div class="chips" style="margin-top:14px"><label><input type="checkbox" id="iInt"> Me interesa unirme a la brigada</label></div>
       
     </div>
     <div class="card">
@@ -424,14 +425,14 @@ function fillForm(){if(!me)return;
  document.querySelectorAll('#iCap input').forEach(i=>i.checked=(me.capacitaciones||[]).includes(i.value));
  $('#iSan').value=(meSalud&&meSalud.sangre)||'No sé';$('#iAl').value=(meSalud&&meSalud.alergias)||'';$('#iMed').value=(meSalud&&meSalud.medicamentos)||'';
  document.querySelectorAll('#iCond input').forEach(i=>i.checked=!!meSalud&&(meSalud.condiciones||[]).includes(i.value));
- $('#iOk').checked=false}
+ $('#iInt').checked=!!me.interes_brigada;$('#iOk').checked=false}
 $('#fForm').onsubmit=async e=>{e.preventDefault();
  if(!$('#iNom').value.trim()){toast('Escriba su nombre completo');$('#iNom').focus();return}
  if(!$('#iOk').checked){toast('Confirme que la información es correcta');return}
  const sal=consent.c2===true,btn=e.submitter;if(btn)btn.disabled=true;
  const row={nombre:$('#iNom').value.trim(),area:$('#iArea').value,piso:$('#iPiso').value,modalidad:$('#iModo').value,celular:$('#iCel').value.trim(),
   contacto_nombre:$('#iCN').value.trim(),contacto_parentesco:$('#iCP').value.trim(),contacto_tel:$('#iCT').value.trim(),
-  apoyo_evacuar:$('#iEv').value,capacitaciones:[...document.querySelectorAll('#iCap input:checked')].map(i=>i.value),
+  apoyo_evacuar:$('#iEv').value,interes_brigada:$('#iInt').checked,capacitaciones:[...document.querySelectorAll('#iCap input:checked')].map(i=>i.value),
   consent_general:true,consent_salud:sal,consent_at:new Date().toISOString(),revisado_at:new Date().toISOString()};
  try{const {data,error}=await sb.from('perfiles').update(row).eq('id',user.id).select().single();if(error)throw error;me=data;
   if(sal){const s={user_id:user.id,sangre:$('#iSan').value,alergias:$('#iAl').value.trim(),medicamentos:$('#iMed').value.trim(),condiciones:[...document.querySelectorAll('#iCond input:checked')].map(i=>i.value),updated_at:new Date().toISOString()};
@@ -466,7 +467,7 @@ async function loadBrig(){if(!isBrig)return;
  OFICIAL=b.data||[];CAPS=c.data||[];LOGS=d.data||[];
  const of=new Set(OFICIAL.map(o=>o.email));
  P=(a.data||[]).map(r=>({id:r.id,n:r.nombre,mail:r.email,area:r.area||'Por confirmar',piso:r.piso||'Por confirmar',modo:r.modalidad||'Presencial',ev:r.apoyo_evacuar||'',cn:r.contacto_nombre||'',cp:r.contacto_parentesco||'',ct:r.contacto_tel||'',salud:r.consent_salud,lleno:r.consent_general,rol:of.has(r.email)?'brigadista':'colaborador',
-  caps:CAPS.filter(x=>x.user_id===r.id).map(x=>({id:x.id,c:x.curso,vence:x.vence})),decl:r.capacitaciones||[],rev:r.revisado_at,yo:r.id===user.id,est:'none',loc:'',locd:''}));
+  caps:CAPS.filter(x=>x.user_id===r.id).map(x=>({id:x.id,c:x.curso,vence:x.vence})),decl:r.capacitaciones||[],interes:!!r.interes_brigada,rev:r.revisado_at,yo:r.id===user.id,est:'none',loc:'',locd:''}));
  applyRep()}
 function renderBrig(){const b=$('#brigBox');
  if(!isBrig){b.innerHTML=lockMsg('El panel de la brigada y las fichas médicas solo los ven los brigadistas.');return}
@@ -487,7 +488,7 @@ function renderBrig(){const b=$('#brigBox');
   ${caps.length?`<ul class="plist">${caps.map(x=>`<li><div class="nm"><b>${esc(x.p.n)}</b><span class="muted">${esc(x.c.c)} · vence ${esc(fF(x.c.vence))}</span></div>${x.d<0?`<span class="tag red"><i data-lucide="circle-alert"></i>Vencida hace ${-x.d} d</span>`:`<span class="tag warn"><i data-lucide="clock"></i>En ${x.d} d</span>`}</li>`).join('')}</ul>`:'<p class="muted">Ninguna capacitación vence en los próximos 60 días. Las fechas se registran desde la ficha de cada persona.</p>'}</div>
  <div class="card"><div class="ih"><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="file-clock"></i></span>Fichas sin revisar en un año</h3>${old.length?`<a class="iconbtn" href="mailto:?bcc=${encodeURIComponent(old.map(p=>p.mail).join(','))}&subject=${encodeURIComponent('Actualice su ficha de emergencia')}"><i data-lucide="bell-ring"></i>Correo a todos</a>`:''}</div>
   ${old.length?`<ul class="plist">${old.map(p=>`<li><div class="nm"><b>${esc(p.n)}</b><span class="muted">Última revisión: ${esc(fF(p.rev))}</span></div><a class="iconbtn" href="mailto:${encodeURIComponent(p.mail)}?subject=${encodeURIComponent('Actualice su ficha de emergencia')}"><i data-lucide="mail"></i>Correo</a></li>`).join('')}</ul>`:'<p class="muted">Todas las fichas se revisaron en el último año.</p>'}</div>
- <div class="card"><div class="search"><div class="inp" style="flex:1 1 200px"><i data-lucide="search"></i><input type="text" id="q" placeholder="Buscar por nombre o área" value="${esc(q)}" aria-label="Buscar"></div><select id="fl" aria-label="Filtro"><option value="todos">Todos</option><option value="apoyo">Apoyo para evacuar</option><option value="brig">Brigadistas</option><option value="pend">Ficha sin llenar</option><option value="P1">Piso 1</option><option value="P2">Piso 2</option><option value="P3">Piso 3</option><option value="P4">Piso 4</option><option value="P5">Piso 5</option></select></div>
+ <div class="card"><div class="search"><div class="inp" style="flex:1 1 200px"><i data-lucide="search"></i><input type="text" id="q" placeholder="Buscar por nombre o área" value="${esc(q)}" aria-label="Buscar"></div><select id="fl" aria-label="Filtro"><option value="todos">Todos</option><option value="apoyo">Apoyo para evacuar</option><option value="brig">Brigadistas</option><option value="pend">Ficha sin llenar</option><option value="int">Interesados en unirse</option><option value="P1">Piso 1</option><option value="P2">Piso 2</option><option value="P3">Piso 3</option><option value="P4">Piso 4</option><option value="P5">Piso 5</option></select></div>
  <ul class="plist" id="pl"></ul></div>
  <div class="card"><h3 class="sh"><span class="ib"><i data-lucide="printer"></i></span>Lista de respaldo</h3><p class="muted" style="margin-top:-4px">Copia la lista del personal para imprimirla por si falla la conexión. Incluye piso, rol, apoyo para evacuar y contacto de emergencia. No incluye datos de salud.</p><button class="btn" id="exp" style="width:100%"><i data-lucide="copy"></i> Copiar lista</button></div>
  <div class="card"><h3 class="sh"><span class="ib"><i data-lucide="history"></i></span>Registro de accesos y cambios</h3><div class="muted" style="font-size:13.5px">${LOGS.length?LOGS.map(l=>`${esc(fDT(l.created_at))} · ${esc(l.actor_email||'')} · ${esc(l.accion)}`).join('<br>'):'Aún no hay consultas ni cambios.'}</div></div>`;
@@ -501,9 +502,9 @@ function renderBrig(){const b=$('#brigBox');
   const txt=rows.map(r=>r.join('\t')).join('\n');try{navigator.clipboard.writeText(txt).then(()=>toast('Lista copiada: péguela en Excel o Word'),()=>toast('No se pudo copiar'))}catch(e){toast('No se pudo copiar')}}}
 let selfOk=false;function confirmSelf(){if(selfOk)return true;selfOk=true;toast('Va a quitarse a sí mismo. Toque de nuevo para confirmar.');setTimeout(()=>selfOk=false,4000);return false}
 function list(){const t=q.toLowerCase();
- const r=P.filter(p=>(p.n+' '+p.area).toLowerCase().includes(t)).filter(p=>fl==='todos'||(fl==='apoyo'&&p.ev&&p.ev!=='Ninguno')||(fl==='brig'&&p.rol==='brigadista')||(fl==='pend'&&!p.lleno)||(fl[0]==='P'&&p.piso==='Piso '+fl[1]));
+ const r=P.filter(p=>(p.n+' '+p.area).toLowerCase().includes(t)).filter(p=>fl==='todos'||(fl==='apoyo'&&p.ev&&p.ev!=='Ninguno')||(fl==='brig'&&p.rol==='brigadista')||(fl==='pend'&&!p.lleno)||(fl==='int'&&p.interes&&p.rol!=='brigadista')||(fl[0]==='P'&&p.piso==='Piso '+fl[1]));
  $('#pl').innerHTML=r.length?r.map(p=>`<li><div class="av">${esc(ini(p.n))}</div><div class="nm"><b>${esc(p.n)}${p.yo?' (usted)':''}</b><span class="muted">${esc(p.area)} · ${esc(p.piso)} · ${esc(p.modo)}</span></div>
- ${p.rol==='brigadista'?`<span class="tag ok"><i data-lucide="shield-plus"></i>Brigadista</span>`:''}${!p.lleno?'<span class="tag warn">Sin llenar</span>':''}${p.ev&&p.ev!=='Ninguno'?`<span class="tag warn"><i data-lucide="accessibility"></i>${esc(p.ev)}</span>`:''}<button class="iconbtn" data-id="${esc(p.id)}"><i data-lucide="file-heart"></i> Ficha</button></li>`).join(''):'<li class="muted">Sin resultados.</li>';
+ ${p.rol==='brigadista'?`<span class="tag ok"><i data-lucide="shield-plus"></i>Brigadista</span>`:''}${!p.lleno?'<span class="tag warn">Sin llenar</span>':''}${p.interes&&p.rol!=='brigadista'?'<span class="tag"><i data-lucide="hand-helping"></i>Quiere unirse</span>':''}${p.ev&&p.ev!=='Ninguno'?`<span class="tag warn"><i data-lucide="accessibility"></i>${esc(p.ev)}</span>`:''}<button class="iconbtn" data-id="${esc(p.id)}"><i data-lucide="file-heart"></i> Ficha</button></li>`).join(''):'<li class="muted">Sin resultados.</li>';
  $('#pl').querySelectorAll('button').forEach(b=>b.onclick=()=>ficha(b.dataset.id))}
 async function ficha(id){const p=P.find(x=>x.id===id),d=$('#dlg');if(!p)return;
  let health='<p class="muted">Esta persona no autorizó compartir información de salud.</p>';
@@ -1262,6 +1263,47 @@ input[type=text],input[type=tel],input[type=email],input[type=password],input[ty
 #lgB{margin-top:12px}
 .sd-ok.bad{background:light-dark(#fef2f2,#2a0a0a);color:light-dark(#b91c1c,#f87171)}
 .btn:disabled{opacity:.6;pointer-events:none}
+</style>
+<style>
+/* ===== Adaptable a todos los dispositivos: celular (1 columna), tableta (más ancho, 2 columnas en paneles), computadora (menú lateral + paneles en 2 columnas) ===== */
+@media(min-width:760px){
+ .app{max-width:880px}
+ main{padding:24px 24px 110px}
+ #brigBox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;grid-auto-flow:dense}
+ #brigBox>.card,#brigBox>.stats{margin:0}
+ #brigBox>.stats,#brigBox>.card:has(#pl),#brigBox>.card:has(#addO),#brigBox>.card:last-child{grid-column:1/-1}
+ #carneBox{max-width:560px;margin:0 auto}
+ .grid2{grid-template-columns:1fr 1fr}
+}
+@media(min-width:1024px){
+ .app{max-width:none;display:grid;grid-template-columns:232px minmax(0,1fr);grid-template-rows:auto auto 1fr;min-height:100vh}
+ .top{grid-column:1/-1;padding:14px 28px}
+ .alertbar{grid-column:2;grid-row:2;margin:16px 36px 0;max-width:1108px;position:sticky;top:80px;z-index:4}
+ nav.tabs{grid-column:1;grid-row:2/span 2;position:sticky;top:72px;left:auto;transform:none;align-self:start;width:auto;max-width:none;height:calc(100vh - 72px);display:flex;flex-direction:column;gap:4px;padding:20px 14px;border-top:0;border-right:1px solid var(--line);border-radius:0;box-shadow:none}
+ nav.tabs button{flex-direction:row;justify-content:flex-start;gap:12px;font-size:14.5px;padding:10px 14px;min-height:44px;border-radius:10px}
+ nav.tabs button[aria-current=page]{background:light-dark(rgba(15,23,42,.06),rgba(255,255,255,.06))}
+ nav.tabs button[aria-current=page]::after{display:none}
+ main{grid-column:2;grid-row:3;width:100%;max-width:1180px;padding:28px 36px 48px}
+ .toast{bottom:28px}
+ #v-ficha.on{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+ #v-ficha>.card{margin:0}
+ #v-ficha>.hero{grid-column:1/-1}
+ #fForm{display:contents}
+ #fForm>.card{margin:0}
+ #fForm.locked>.card{opacity:.45;pointer-events:none}
+ #fForm>.card:last-child{grid-column:1/-1}
+ #v-emer.on{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+ #v-emer>*{grid-column:2;margin:0}
+ #v-emer>#emerBox{grid-column:1;grid-row:1/span 5}
+ #v-emer .card{margin-bottom:16px}
+ #v-emer>.card{margin:0}
+ #brigBox{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #brigBox>.card:has(#addO){grid-column:span 2}
+ #brigBox>.card:has(.covl){grid-row:span 2}
+ .ring{grid-template-columns:180px 1fr}.ring svg{width:180px;height:180px}
+ .lg-sos{max-width:none}
+}
+@media(min-width:1440px){main{max-width:1280px}}
 </style>
 </body>
 </html>
