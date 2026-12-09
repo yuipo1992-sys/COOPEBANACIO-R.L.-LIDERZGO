@@ -405,12 +405,12 @@ async function onLogin(){
   if(!isBrig){const {data:of}=await sb.from('brigadistas_oficiales').select('verificado').eq('email',user.email.toLowerCase()).maybeSingle();if(of&&!of.verificado)setTimeout(()=>toast('Su acceso de brigadista está pendiente: otro brigadista debe verificarlo en la app'),1500)}
   if(window.__brLeave)window.__brLeave();else L.hidden=true;
   toast(isBrig?`Bienvenido(a): ingresó como brigadista`:'Bienvenido(a)');
-  await loadEmer();subscribe();
+  await loadProt();renderProtos();await loadEmer();subscribe();
   if(isBrig){await loadBrig();await loadInc();await loadAvisos()}
   go(me._nuevo||!me.consent_general?'ficha':(emer?'emer':'carne'));
   paintNotif().then(st=>{if(st==='inactivo'||st==='ios')setTimeout(()=>toast('Active las notificaciones en la pestaña Emergencia'),2800)});
  }catch(err){fail(err,'No se pudo cargar su información: '+(err.message||''))}}
-function onLogout(){if($('#notifBox'))$('#notifBox').innerHTML='';me=null;meSalud=null;isBrig=false;role='col';P=[];OFICIAL=[];emer=null;REP=new Map();if(chan){sb.removeChannel(chan);chan=null}
+function onLogout(){clearInterval(pollT);if($('#notifBox'))$('#notifBox').innerHTML='';me=null;meSalud=null;isBrig=false;role='col';P=[];OFICIAL=[];emer=null;REP=new Map();if(chan){sb.removeChannel(chan);chan=null}
  clearInterval(tick);$('#alertbar').classList.remove('on');L.hidden=false;$('#lgP').value='';lgMsg('');go('ficha')}
 function paintWho(){const w=$('#whoB');if(!w)return;w.innerHTML=`<span class="who-n">${esc(me.nombre)}</span><span class="tag ${isBrig?'ok':''}">${isBrig?'<i data-lucide="shield-plus"></i>Brigadista':'Colaborador'}</span>`}
 
@@ -554,7 +554,7 @@ function list(){const t=q.toLowerCase();
  $('#pl').innerHTML=r.length?r.map(p=>`<li><div class="av">${esc(ini(p.n))}</div><div class="nm"><b>${esc(p.n)}${p.yo?' (usted)':''}</b><span class="muted">${esc(p.area)} · ${esc(p.piso)} · ${esc(p.modo)}</span></div>
  ${p.rol==='brigadista'?`<span class="tag ok"><i data-lucide="shield-plus"></i>Brigadista</span>`:''}${!p.lleno?'<span class="tag warn">Sin llenar</span>':''}${p.interes&&p.rol!=='brigadista'?'<span class="tag"><i data-lucide="hand-helping"></i>Quiere unirse</span>':''}${p.ev&&p.ev!=='Ninguno'?`<span class="tag warn"><i data-lucide="accessibility"></i>${esc(p.ev)}</span>`:''}<button class="iconbtn" data-id="${esc(p.id)}"><i data-lucide="file-heart"></i> Ficha</button></li>`).join(''):'<li class="muted">Sin resultados.</li>';
  $('#pl').querySelectorAll('button').forEach(b=>b.onclick=()=>ficha(b.dataset.id))}
-async function ficha(id){const p=P.find(x=>x.id===id),d=$('#dlg');if(!p)return;
+async function ficha(id){const p=P.find(x=>x.id===id),d=$('#dlg');if(!p)return;delete d.dataset.inc;
  let health='<p class="muted">Esta persona no autorizó compartir información de salud.</p>';
  if(p.salud){const {data,error}=await sb.rpc('ver_salud',{p_user:id});if(error)return fail(error);const s=data&&data[0];
   health=s?`<dl><dt>Sangre</dt><dd>${esc(s.sangre||'—')}</dd><dt>Alergias</dt><dd>${esc(s.alergias||'Ninguna')}</dd><dt>Condiciones</dt><dd>${esc((s.condiciones||[]).join(', ')||'Ninguna indicada')}</dd><dt>Medicamentos</dt><dd>${esc(s.medicamentos||'—')}</dd></dl>`:'<p class="muted">Autorizó compartir salud, pero no registró datos.</p>'}
@@ -581,15 +581,33 @@ function paintAlert(){const bar=$('#alertbar');clearInterval(tick);
  if(!emer){bar.classList.remove('on');$('#alertTime').textContent='00:00';return}
  bar.classList.add('on');$('#alertTxt').textContent=emer.tipo+' · emergencia activa';
  const t0=new Date(emer.inicio).getTime(),f=()=>{const s=Math.max(0,Math.floor((Date.now()-t0)/1000));$('#alertTime').textContent=pad(Math.floor(s/60))+':'+pad(s%60)};f();tick=setInterval(f,1000)}
+let rtOk=false,pollT=null;
+const onEmerView=()=>$('#v-emer').classList.contains('on');
+const typing=box=>{const a=document.activeElement;return !!(a&&box&&box.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))};
+async function refreshEmer(silent){const was=emer&&emer.id;await loadEmer();
+ if(!was&&emer){toast('¡Emergencia activa! Siga el protocolo y repórtese');go('emer')}
+ else if(was&&!emer){toast('La emergencia fue cerrada');if(onEmerView())renderEmer()}
+ else if(onEmerView())renderEmer()}
+async function refreshBrig(){if(!isBrig)return;await Promise.all([loadAvisos(),loadInc()]);if(onEmerView())renderEmer();refreshDlg()}
+function refreshDlg(){const d=$('#dlg');if(d.open&&d.dataset.inc&&!typing(d))verInc(+d.dataset.inc)}
 function subscribe(){if(chan)sb.removeChannel(chan);
- chan=sb.channel('brigada').on('postgres_changes',{event:'*',schema:'public',table:'emergencias'},async p=>{const was=!!emer;await loadEmer();
-   if(!was&&emer){toast('¡Emergencia activa! Repórtese en la pestaña Emergencia');go('emer')}else if(was&&!emer)toast('La emergencia fue cerrada');else if($('#v-emer').classList.contains('on'))renderEmer()})
-  .on('postgres_changes',{event:'*',schema:'public',table:'reportes'},p=>{const r=p.new&&p.new.user_id?p.new:null;if(p.eventType==='DELETE'&&p.old)REP.delete(p.old.user_id);else if(r&&emer&&r.emergencia_id===emer.id)REP.set(r.user_id,r);applyRep();if($('#v-emer').classList.contains('on'))renderEmer()})
-  .on('postgres_changes',{event:'INSERT',schema:'public',table:'avisos'},p=>{if(!isBrig)return;AVISOS.unshift(p.new);toast('Nuevo aviso de emergencia recibido');if($('#v-emer').classList.contains('on'))renderEmer()})
-  .subscribe()}
+ chan=sb.channel('brigada')
+  .on('postgres_changes',{event:'*',schema:'public',table:'emergencias'},()=>refreshEmer())
+  .on('postgres_changes',{event:'*',schema:'public',table:'reportes'},p=>{const r=p.new&&p.new.user_id?p.new:null;if(p.eventType==='DELETE'&&p.old)REP.delete(p.old.user_id);else if(r&&emer&&r.emergencia_id===emer.id)REP.set(r.user_id,r);applyRep();if(onEmerView())renderEmer()})
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'avisos'},p=>{if(!isBrig)return;if(!AVISOS.some(a=>a.id===p.new.id))AVISOS.unshift(p.new);toast('Nuevo aviso de emergencia recibido');if(onEmerView())renderEmer()})
+  .on('postgres_changes',{event:'*',schema:'public',table:'atenciones'},()=>refreshBrig())
+  .on('postgres_changes',{event:'*',schema:'public',table:'revaloraciones'},()=>refreshBrig())
+  .on('postgres_changes',{event:'*',schema:'public',table:'signos_vitales'},()=>refreshDlg())
+  .on('postgres_changes',{event:'*',schema:'public',table:'protocolos'},()=>loadProt().then(()=>{renderProtos();if(onEmerView())renderEmer()}))
+  .subscribe(st=>{rtOk=st==='SUBSCRIBED'});
+ // Respaldo: si la conexión en tiempo real se corta, la app igual se actualiza sola
+ clearInterval(pollT);pollT=setInterval(()=>{if(!user||document.hidden)return;const fast=!!emer||onEmerView();
+  if(fast||!rtOk||Date.now()%30000<8000){refreshEmer(true);if(isBrig&&(fast))refreshBrig()}},8000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user){refreshEmer(true);refreshBrig()}});
 async function loadAvisos(){if(!isBrig)return;const {data}=await sb.from('avisos').select('*').order('created_at',{ascending:false}).limit(30);AVISOS=data||[]}
 
-function renderEmer(){renderInc();setTimeout(()=>window.__brMapUpd&&window.__brMapUpd());const b=$('#emerBox');
+function renderEmer(){renderInc('auto');setTimeout(()=>window.__brMapUpd&&window.__brMapUpd());const b=$('#emerBox');
+ const keep={loc:$('#mLoc')&&$('#mLoc').value,ld:$('#mLd')&&$('#mLd').value,f:document.activeElement&&document.activeElement.id};
  const av=isBrig?AVISOS.filter(a=>!a.atendido):[];
  const avHTML=av.length?`<div class="card hz"><div class="ih"><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="bell-ring"></i></span>Avisos recibidos</h3><span class="tag red">${av.length}</span></div><ul class="plist">${av.map(a=>`<li><div class="nm"><b>${esc(a.tipo||'Tipo sin indicar')} · ${esc(a.piso||'ubicación sin indicar')}</b><span class="muted">${esc(fDT(a.created_at))}${a.nombre?' · '+esc(a.nombre):''}${a.detalle?' · '+esc(a.detalle):''}</span>${a.lat!=null?`<a class="muted" href="https://www.google.com/maps?q=${+a.lat},${+a.lng}" target="_blank" rel="noopener">Ver ubicación GPS (±${+a.precision_m||'?'} m)</a>`:''}</div><button class="iconbtn" data-at="${+a.id}"><i data-lucide="check"></i>Atendido</button></li>`).join('')}</ul></div>`:'';
  if(!emer){
@@ -599,20 +617,24 @@ function renderEmer(){renderInc();setTimeout(()=>window.__brMapUpd&&window.__brM
   bindAvisos(b);return}
  const pres=P.filter(p=>p.modo!=='Teletrabajo'),ok=pres.filter(p=>p.est==='ok').length,hl=pres.filter(p=>p.est==='help').length,nr=pres.length-ok-hl,N=pres.length||1;
  const C=2*Math.PI*58,seg=(n,o,col)=>`<circle cx="75" cy="75" r="58" fill="none" stroke="${col}" stroke-width="16" stroke-dasharray="${C*n/N} ${C}" stroke-dashoffset="${-C*o/N}" transform="rotate(-90 75 75)"/>`;
- b.innerHTML=avHTML+`<div class="card hz"><h2>${esc(emer.tipo)} · pase de lista</h2><p class="muted">Inicio: ${esc(fDT(emer.inicio))}</p>
+ const med=emer.tipo==='Emergencia médica',pr=PROT[emer.tipo];
+ const protHTML=med?`<div class="card prot med"><h3 class="sh"><span class="ib"><i data-lucide="heart-pulse"></i></span>Emergencia médica en curso</h3><p style="margin:0">La brigada está atendiendo la situación. Si usted necesita ayuda, use el botón «Necesito ayuda». Solo la brigada puede cerrar el caso.</p></div>`
+  :`<div class="card prot"><div class="ih"><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="${PI[emer.tipo]||'siren'}"></i></span>Qué hacer ahora · ${esc(emer.tipo)}</h3>${pr&&!pr.oficial?'<span class="tag warn">Borrador</span>':''}</div>${pr&&pr.pasos.length?`<ol class="prot-ol">${pr.pasos.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'<p class="muted">Siga las indicaciones de la brigada.</p>'}</div>`;
+ b.innerHTML=avHTML+protHTML+`<div class="card hz"><h2>${esc(emer.tipo)} · pase de lista</h2><p class="muted">Inicio: ${esc(fDT(emer.inicio))}</p>
  ${isBrig?`<div class="ring"><svg viewBox="0 0 150 150" role="img" aria-label="${ok} a salvo, ${hl} necesitan ayuda, ${nr} sin reportar"><circle cx="75" cy="75" r="58" fill="none" stroke="var(--line)" stroke-width="16"/>${seg(ok,0,'#16a34a')}${seg(hl,ok,'#dc2626')}<text x="75" y="72" text-anchor="middle" font-weight="700" font-size="32" fill="currentColor">${ok}/${pres.length}</text><text x="75" y="94" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">a salvo</text></svg>
  <div><p><span class="tag ok"><i data-lucide="circle-check"></i>${ok} a salvo</span></p><p><span class="tag red"><i data-lucide="circle-alert"></i>${hl} necesitan ayuda</span></p><p><span class="tag"><i data-lucide="clock"></i>${nr} sin reportar</span></p></div></div>`:''}
  <div class="sep" style="margin-top:12px"><h3 class="sh" style="font-size:17px;margin-bottom:0"><span class="ib"><i data-lucide="map-pin"></i></span>Mi reporte</h3>
  <label class="f" for="mLoc">¿Dónde está?</label><select id="mLoc">${LOCS.map(l=>`<option ${me&&me.loc===l?'selected':''}>${l}</option>`).join('')}</select>
  <input type="text" id="mLd" placeholder="Detalle (opcional): ej. escalera norte, baño del piso 2" value="${esc(me&&me.locd||'')}" style="margin-top:8px">
  ${me&&me.est&&me.est!=='none'?`<p class="muted" style="margin:8px 0 0">Último reporte: ${me.est==='ok'?'a salvo':'necesita ayuda'} · ${esc(me.loc||'')}${me.locd?' · '+esc(me.locd):''}</p>`:''}
- <div class="me"><button class="btn grn" id="mOk"><i data-lucide="circle-check"></i> Estoy a salvo</button><button class="btn red" id="mH"><i data-lucide="hand-helping"></i> Necesito ayuda</button></div></div>
+ ${med&&!isBrig?`<div class="me one"><button class="btn red" id="mH"><i data-lucide="hand-helping"></i> Necesito ayuda</button></div><p class="muted" style="margin:8px 0 0;font-size:13px">En una emergencia médica solo la brigada puede cerrar el caso.</p>`:`<div class="me"><button class="btn grn" id="mOk"><i data-lucide="circle-check"></i> Estoy a salvo</button><button class="btn red" id="mH"><i data-lucide="hand-helping"></i> Necesito ayuda</button></div>`}</div>
  ${isBrig?`<button class="btn" id="end" style="width:100%;margin-top:10px">Cerrar emergencia</button>`:''}</div>
  ${isBrig?`<div class="card"><h3 class="sh"><span class="ib"><i data-lucide="list-checks"></i></span>Personas</h3><ul class="plist rc">${pres.slice().sort((a,c)=>({help:0,none:1,ok:2}[a.est]-{help:0,none:1,ok:2}[c.est])).map(p=>`<li><div class="av">${esc(ini(p.n))}</div><div class="nm"><b>${esc(p.n)}</b><span class="muted">${p.est!=='none'&&p.loc?'Ubicación: '+esc(p.loc)+(p.locd?' · '+esc(p.locd):''):'Puesto: '+esc(p.piso)}${p.ev&&p.ev!=='Ninguno'?' · apoyo '+esc(p.ev.toLowerCase()):''}</span></div><div class="st"><button class="a-ok" data-id="${esc(p.id)}" data-s="ok" aria-pressed="${p.est==='ok'}" aria-label="Marcar a salvo">✓</button><button class="a-h" data-id="${esc(p.id)}" data-s="help" aria-pressed="${p.est==='help'}" aria-label="Marcar necesita ayuda">!</button></div></li>`).join('')}</ul></div>`:''}`;
  const mk=async s=>{const row={emergencia_id:emer.id,user_id:user.id,estado:s,ubicacion:$('#mLoc').value,detalle:$('#mLd').value.trim(),at:new Date().toISOString()};
-  const {data,error}=await sb.from('reportes').upsert(row).select().single();if(error)return fail(error,'No se pudo enviar su reporte. Si es urgente, llame al 911.');
-  REP.set(user.id,data);applyRep();toast(s==='ok'?'Reportó que está a salvo':'La brigada recibió su solicitud de ayuda');renderEmer()};
- $('#mOk').onclick=()=>mk('ok');$('#mH').onclick=()=>mk('help');
+  const {data,error}=await sb.from('reportes').upsert(row).select().single();if(error)return fail(error,/médica/.test(error.message)?'En una emergencia médica solo la brigada puede cerrar el caso.':'No se pudo enviar su reporte. Si es urgente, llame al 911.');
+  REP.set(user.id,data);applyRep();toast(s==='ok'?'Reportó que está a salvo':'La brigada recibió su solicitud de ayuda');$('#mLoc').blur();renderEmer()};
+ if($('#mOk'))$('#mOk').onclick=()=>mk('ok');$('#mH').onclick=()=>mk('help');
+ if(keep.loc!=null&&$('#mLoc')){$('#mLoc').value=keep.loc;$('#mLd').value=keep.ld||'';if(keep.f&&$('#'+keep.f))$('#'+keep.f).focus()}
  if($('#end'))$('#end').onclick=stop;
  b.querySelectorAll('.st button').forEach(x=>x.onclick=async()=>{const id=x.dataset.id,s=x.dataset.s,cur=REP.get(id);
   if(cur&&cur.estado===s){const {error}=await sb.from('reportes').delete().eq('emergencia_id',emer.id).eq('user_id',id);if(error)return fail(error);REP.delete(id)}
@@ -640,7 +662,8 @@ function formHTML(){return `<form class="incf" id="incF" autocomplete="off">
  <input type="text" id="aTrd" placeholder="¿A dónde? Ej.: Clínica / Hospital" hidden style="margin-top:8px">
  <label class="f" for="aOb">Observaciones</label><textarea id="aOb"></textarea>
  <button class="btn pri" type="submit" style="margin-top:14px"><i data-lucide="save"></i> Guardar atención</button></form>`}
-function renderInc(){const b=$('#incBox');if(!isBrig){b.innerHTML='';return}
+function renderInc(mode){const b=$('#incBox');if(!isBrig){b.innerHTML='';return}
+ if(mode==='auto'&&incForm&&$('#incF'))return;
  const ab=INC.filter(i=>!i.cerrado_at).length;
  b.innerHTML=`<div class="card"><div class="ih"><div><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="stethoscope"></i></span>Atenciones e incidentes</h3><p class="muted" style="margin:2px 0 0">${ab} abiertas · ${INC.length-ab} cerradas</p></div><button class="btn ${incForm?'':'pri'}" id="nInc">${incForm?'Cancelar':'<i data-lucide="plus"></i> Nueva atención'}</button></div>
  ${incForm?formHTML():''}
@@ -655,10 +678,23 @@ function renderInc(){const b=$('#incBox');if(!isBrig){b.innerHTML='';return}
    const {error}=await sb.from('atenciones').insert(row);if(error)return fail(error,'No se pudo guardar la atención');
    incForm=false;toast('Atención guardada');await loadInc();renderInc()}}
  b.querySelectorAll('[data-i]').forEach(x=>x.onclick=()=>verInc(+x.dataset.i))}
-function verInc(id){const i=INC.find(x=>x.id===id),d=$('#dlg');if(!i)return;const rv=(i.revaloraciones||[]).slice().sort((a,c)=>a.id-c.id);
+async function verInc(id){const i=INC.find(x=>x.id===id),d=$('#dlg');if(!i)return;d.dataset.inc=id;
+ const {data:SV}=await sb.from('signos_vitales').select('*').eq('atencion_id',id).order('registrado_at');const sv=SV||[];const rv=(i.revaloraciones||[]).slice().sort((a,c)=>a.id-c.id);
  const row=(k,v)=>`<dt>${k}</dt><dd>${esc(v||'—')}</dd>`;
  d.innerHTML=`<div class="dh"><h2 style="font-size:21px">${esc(i.persona_nombre)}</h2><div style="opacity:.85">${fF(i.fecha)} · ${fH(i.hora)} · ${i.cerrado_at?'Cerrado':'Abierto'}</div></div><div class="db">
  <dl class="inc">${row('Lugar',(i.piso||'')+(i.sitio?', '+i.sitio:''))}${row('Cédula',i.cedula)}${row('Situación',i.situacion)}${row('Valoración',i.valoracion)}${row('Acciones realizadas',i.acciones)}${row('Traslado',(i.traslado||'')+(i.traslado_detalle?' — '+i.traslado_detalle:''))}${row('Observaciones',i.observaciones)}</dl>
+
+ <div class="sep"><h3 style="font-size:17px">Signos vitales</h3>${sv.length?`<div class="scroll"><table class="svt"><thead><tr><th>Hora</th><th>FC<small>lpm</small></th><th>PA<small>mmHg</small></th><th>FR<small>rpm</small></th><th>T°<small>°C</small></th><th>SpO₂<small>%</small></th><th>AVDI</th><th>Glucemia<small>mg/dL</small></th><th>Nota</th></tr></thead><tbody>${sv.map(v=>`<tr><td>${esc(fDT(v.registrado_at))}</td><td>${v.fc??'—'}</td><td>${v.pa_sis!=null||v.pa_dia!=null?(v.pa_sis??'—')+'/'+(v.pa_dia??'—'):'—'}</td><td>${v.fr??'—'}</td><td>${v.temp??'—'}</td><td>${v.spo2??'—'}</td><td>${esc(v.avdi||'—')}</td><td>${v.glucemia??'—'}</td><td>${esc(v.nota||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Sin registros.</p>'}
+ ${i.cerrado_at?'':`<div class="svf">
+  <label>Frecuencia cardíaca<span>lpm</span><input type="number" id="vFc" inputmode="numeric" min="0" max="300"></label>
+  <label>Presión arterial<span>mmHg</span><div class="pa"><input type="number" id="vPs" inputmode="numeric" min="0" max="300" placeholder="Sist."><b>/</b><input type="number" id="vPd" inputmode="numeric" min="0" max="200" placeholder="Diast."></div></label>
+  <label>Frecuencia respiratoria<span>rpm</span><input type="number" id="vFr" inputmode="numeric" min="0" max="80"></label>
+  <label>Temperatura<span>°C</span><input type="number" id="vT" inputmode="decimal" step="0.1" min="25" max="45"></label>
+  <label>Saturación de oxígeno<span>SpO₂ %</span><input type="number" id="vSp" inputmode="numeric" min="0" max="100"></label>
+  <label>Nivel de conciencia<span>AVDI</span><select id="vAv"><option value="">—</option><option value="A">A · Alerta</option><option value="V">V · Responde a la voz</option><option value="D">D · Responde al dolor</option><option value="I">I · Inconsciente</option></select></label>
+  <label>Glucemia<span>mg/dL</span><input type="number" id="vGl" inputmode="numeric" min="0" max="1000"></label>
+  <label>Nota<span>&nbsp;</span><input type="text" id="vNo" placeholder="Opcional"></label>
+ </div><button class="btn" id="vAdd" style="width:100%;margin-top:10px"><i data-lucide="activity"></i> Registrar signos vitales</button>`}</div>
  <div class="sep"><h3 style="font-size:17px">Revaloraciones</h3>${rv.length?`<ul class="rev">${rv.map(r=>`<li><b>${fF(r.fecha)}</b> — ${esc(r.observacion)}</li>`).join('')}</ul>`:'<p class="muted">Sin revaloraciones.</p>'}</div>
  ${i.cerrado_at?`<div class="closed">Incidente cerrado el ${esc(fDT(i.cerrado_at))}</div>`:`
  <label class="f" for="rFe">Revalorar · fecha</label><input type="date" id="rFe" value="${hoy()}">
@@ -666,8 +702,12 @@ function verInc(id){const i=INC.find(x=>x.id===id),d=$('#dlg');if(!i)return;cons
  <button class="btn" id="rAdd" style="width:100%;margin-top:10px"><i data-lucide="refresh-cw"></i> Agregar revaloración</button>
  <div id="cWrap"><button class="btn red" id="cInc" style="width:100%;margin-top:10px"><i data-lucide="lock"></i> Cerrar incidente</button></div>`}
  <button class="btn pri" id="cl" style="margin-top:10px">Volver</button></div>`;
- if(!d.open)d.showModal();$('#cl').onclick=()=>{d.close();renderInc()};
+ if(!d.open)d.showModal();$('#cl').onclick=()=>{delete d.dataset.inc;d.close();renderInc()};
  if(!i.cerrado_at){
+  $('#vAdd').onclick=async()=>{const n=id2=>{const v=$(id2).value.trim();return v===''?null:Number(v)};
+   const row={atencion_id:id,fc:n('#vFc'),pa_sis:n('#vPs'),pa_dia:n('#vPd'),fr:n('#vFr'),temp:n('#vT'),spo2:n('#vSp'),avdi:$('#vAv').value||null,glucemia:n('#vGl'),nota:$('#vNo').value.trim()||null,created_by:user.id};
+   if(['fc','pa_sis','pa_dia','fr','temp','spo2','avdi','glucemia'].every(k=>row[k]==null)){toast('Escriba al menos un signo vital');return}
+   const {error}=await sb.from('signos_vitales').insert(row);if(error)return fail(error,/check/.test(error.message)?'Revise los valores: alguno está fuera de rango':'No se pudieron registrar los signos');toast('Signos vitales registrados');verInc(id)};
   $('#rAdd').onclick=async()=>{const o=$('#rOb').value.trim();if(!o){toast('Escriba la observación');$('#rOb').focus();return}
    const {error}=await sb.from('revaloraciones').insert({atencion_id:id,fecha:$('#rFe').value||hoy(),observacion:o,created_by:user.id});if(error)return fail(error);toast('Revaloración agregada');await loadInc();verInc(id)};
   $('#cInc').onclick=()=>{$('#cWrap').innerHTML=`<p style="margin:12px 0 6px;font-weight:600">¿Cerrar el incidente? Después ya no se podrá modificar.</p><div class="grid2"><button class="btn red" id="cSi">Sí, cerrar</button><button class="btn" id="cNo">Cancelar</button></div>`;
@@ -684,7 +724,16 @@ const PR=[
  ['Emergencia médica',['Verifique que la escena sea segura.','Llame al 911 y avise a un brigadista de primeros auxilios.','No mueva a la persona salvo peligro inmediato.','Si está capacitado y no respira, inicie RCP hasta que llegue ayuda.','El brigadista consulta la ficha para conocer alergias y condiciones.']],
  ['Evacuación general',['Suspenda lo que está haciendo y siga las indicaciones de la brigada.','Camine sin correr por la ruta de evacuación, sin usar ascensores.','Ayude a compañeros que necesiten apoyo para evacuar.','En el punto de reunión, repórtese en la app.','No regrese al edificio hasta que la brigada lo autorice.']]];
 window.__brPR=PR;
-$('#protos').innerHTML=PR.map(([t,s])=>`<details class="p"><summary><span class="ib"><i data-lucide="${PI[t]}"></i></span>${t}<i data-lucide="chevron-down" class="chev"></i></summary><ol>${s.map(x=>`<li>${x}</li>`).join('')}</ol></details>`).join('');
+let PROT={};PR.forEach(([t,st])=>PROT[t]={pasos:st,oficial:false});
+async function loadProt(){const {data}=await sb.from('protocolos').select('*');if(data&&data.length){PROT={};data.forEach(p=>PROT[p.tipo]={pasos:p.pasos||[],oficial:p.oficial,updated_at:p.updated_at,updated_by:p.updated_by});window.__brPR=TYPES.filter(t=>PROT[t]).map(t=>[t,PROT[t].pasos])}}
+function renderProtos(){
+ $('#protos').innerHTML=TYPES.map(t=>{const p=PROT[t]||{pasos:[]};return `<details class="p" data-t="${esc(t)}"><summary><span class="ib"><i data-lucide="${PI[t]}"></i></span>${esc(t)}${p.oficial?'<span class="tag ok" style="margin-left:8px">Oficial</span>':'<span class="tag warn" style="margin-left:8px">Borrador</span>'}<i data-lucide="chevron-down" class="chev"></i></summary><ol>${p.pasos.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${isBrig?`<div class="pe"><button class="iconbtn" data-pe="${esc(t)}"><i data-lucide="pencil"></i>Editar protocolo</button></div>`:''}</details>`}).join('');
+ $('#protos').querySelectorAll('[data-pe]').forEach(x=>x.onclick=()=>{const t=x.dataset.pe,p=PROT[t]||{pasos:[]},w=x.parentElement;
+  w.innerHTML=`<label class="f">Pasos (uno por línea)</label><textarea class="pe-ta" rows="7">${esc(p.pasos.join('\n'))}</textarea><label class="pe-of"><input type="checkbox" ${p.oficial?'checked':''}> Es la versión oficial aprobada</label><div class="grid2" style="margin-top:8px"><button class="btn pri pe-s">Guardar</button><button class="btn pe-c">Cancelar</button></div>`;
+  w.querySelector('.pe-c').onclick=renderProtos;
+  w.querySelector('.pe-s').onclick=async()=>{const pasos=w.querySelector('.pe-ta').value.split('\n').map(z=>z.trim()).filter(Boolean);if(!pasos.length){toast('Escriba al menos un paso');return}
+   const {error}=await sb.from('protocolos').update({pasos,oficial:w.querySelector('.pe-of input').checked}).eq('tipo',t);if(error)return fail(error,'No se pudo guardar el protocolo');toast('Protocolo actualizado');await loadProt();renderProtos()}})}
+renderProtos();
 
 // Inicio: si ya hay sesión, entra directo
 sb.auth.getSession().then(({data})=>{if(!data.session)L.hidden=false});
@@ -1361,6 +1410,25 @@ input[type=text],input[type=tel],input[type=email],input[type=password],input[ty
 .nf-t{flex:1 1 220px}.nf-t b{display:block;font-size:15px}.nf-t small{display:block;color:var(--mut);font-size:13.5px;line-height:1.45}
 .nf .btn.pri{width:auto}
 @media(min-width:1024px){#v-emer>#notifBox{grid-column:1/-1;grid-row:auto}#v-emer>#emerBox{grid-row:2/span 5}}
+</style>
+<style>
+.prot{border-left:4px solid #dc2626}
+.prot.med{border-left-color:#2563eb}
+.prot-ol{margin:10px 0 0;padding-left:22px;font-size:16px;line-height:1.5}
+.prot-ol li{margin-bottom:8px}
+.me.one{grid-template-columns:1fr}
+.pe{padding:0 14px 14px}
+.pe-ta{width:100%;font-size:15px}
+.pe-of{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px}
+.svt{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:6px}
+.svt th,.svt td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.svt th:first-child,.svt td:first-child,.svt th:last-child,.svt td:last-child{text-align:left}
+.svt th small{display:block;font-weight:400;color:var(--mut);font-size:11px}
+.svf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.svf label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:500}
+.svf label span{font-weight:400;color:var(--mut);font-size:12px;margin-top:-4px}
+.svf .pa{display:grid;grid-template-columns:1fr auto 1fr;gap:4px;align-items:center}
+@media(min-width:700px){.svf{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
 </body>
 </html>
