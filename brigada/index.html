@@ -149,7 +149,7 @@ textarea{min-height:70px;resize:vertical}
       <h3 class="sh"><span class="ib"><i data-lucide="user-round"></i></span>Datos generales</h3>
       <label class="f" for="iNom">Nombre completo</label><input type="text" id="iNom" required>
       <div class="grid2">
-        <div><label class="f" for="iArea">Área</label><input type="text" id="iArea" placeholder="Ej.: su departamento"></div>
+        <div><label class="f" for="iArea">Área</label><select id="iArea"><option value="">Seleccione…</option></select><input type="text" id="iAreaO" maxlength="60" placeholder="Escriba su área" hidden style="margin-top:8px" aria-label="Otra área"></div>
         <div><label class="f" for="iPiso">Ubicación del puesto</label><select id="iPiso"><option>Piso 1</option><option>Piso 2</option><option>Piso 3</option><option>Piso 4</option><option>Piso 5</option></select></div>
       </div>
       <div class="grid2">
@@ -161,19 +161,21 @@ textarea{min-height:70px;resize:vertical}
       <h3 class="sh"><span class="ib"><i data-lucide="phone"></i></span>Contacto de emergencia</h3>
       <label class="f" for="iCN">Nombre</label><input type="text" id="iCN">
       <div class="grid2">
-        <div><label class="f" for="iCP">Parentesco</label><input type="text" id="iCP"></div>
+        <div><label class="f" for="iCP">Parentesco</label><select id="iCP"><option value="">Seleccione…</option><option>Madre</option><option>Padre</option><option>Esposo(a)</option><option>Pareja</option><option>Hijo(a)</option><option>Hermano(a)</option><option>Otro familiar</option><option>Amigo(a)</option><option>Compañero(a) de trabajo</option></select></div>
         <div><label class="f" for="iCT">Teléfono</label><input type="tel" id="iCT" inputmode="tel"></div>
       </div>
     </div>
     <div class="card" id="saludCard">
       <h3 class="sh"><span class="ib"><i data-lucide="heart-pulse"></i></span>Salud <span class="muted" style="font-weight:500;font-family:Inter">· todo opcional</span></h3>
       <label class="f" for="iSan">Tipo de sangre</label>
-      <select id="iSan"><option>No sé</option><option>O+</option><option>O−</option><option>A+</option><option>A−</option><option>B+</option><option>B−</option><option>AB+</option><option>AB−</option></select>
-      <label class="f" for="iAl">Alergias</label><input type="text" id="iAl" placeholder="Ej.: penicilina, maní, picaduras">
+      <select id="iSan"><option value="No sé">No lo sé</option><option>O+</option><option>O−</option><option>A+</option><option>A−</option><option>B+</option><option>B−</option><option>AB+</option><option>AB−</option></select>
+      <label class="f">Alergias</label><div class="chips" id="iAlT"></div>
+      <input type="text" id="iAl" maxlength="200" placeholder="¿A qué específicamente? Ej.: penicilina, camarones" hidden style="margin-top:8px" aria-label="Detalle de alergias">
       <label class="f">Condiciones que la brigada debería conocer</label>
       <div class="chips" id="iCond"></div>
       <input type="text" id="iCondO" maxlength="200" placeholder="¿Cuál condición?" hidden style="margin-top:8px" aria-label="Otra condición">
-      <label class="f" for="iMed">Medicamentos de uso diario</label><input type="text" id="iMed">
+      <label class="f" for="iMedS">Medicamentos de uso diario</label><select id="iMedS"><option value="no">No tomo medicamentos</option><option value="si">Sí, tomo medicamentos</option></select>
+      <input type="text" id="iMed" maxlength="200" placeholder="¿Cuáles? Ej.: insulina, losartán" hidden style="margin-top:8px" aria-label="Medicamentos">
       <label class="f" for="iEv">¿Necesita apoyo para evacuar?</label>
       <select id="iEv"><option>Ninguno</option><option>Movilidad</option><option>Visual</option><option>Auditiva</option><option>Otro</option></select>
     </div>
@@ -407,7 +409,7 @@ async function onLogin(){
   if(!isBrig){const {data:of}=await sb.from('brigadistas_oficiales').select('verificado').eq('email',user.email.toLowerCase()).maybeSingle();if(of&&!of.verificado)setTimeout(()=>toast('Su acceso de brigadista está pendiente: otro brigadista debe verificarlo en la app'),1500)}
   if(window.__brLeave)window.__brLeave();else L.hidden=true;
   toast(isBrig?`Bienvenido(a): ingresó como brigadista`:'Bienvenido(a)');
-  await loadProt();renderProtos();await loadEmer();subscribe();
+  await loadAreas();await loadProt();renderProtos();await loadEmer();subscribe();
   if(isBrig){await loadBrig();await loadInc();await loadAvisos()}
   go(me._nuevo||!me.consent_general?'ficha':'emer');
   paintNotif().then(st=>{if(st==='inactivo'||st==='ios')setTimeout(()=>toast('Active las notificaciones en la pestaña Emergencia'),2800)});
@@ -466,43 +468,91 @@ document.querySelectorAll('.yn').forEach(g=>g.querySelectorAll('button').forEach
 function fillForm(){if(!me)return;
  setYN('c1',me.consent_general?true:null);setYN('c2',me.consent_general?(me.consent_salud?true:false):null);applyConsentUI();
  $('#iNom').value=me._nuevo?'':(me.nombre||'');
- const sel=(id,v)=>{if(v)$(id).value=v};sel('#iArea',me.area);sel('#iPiso',me.piso);sel('#iModo',me.modalidad);
- $('#iCel').value=me.celular||'';$('#iCN').value=me.contacto_nombre||'';$('#iCP').value=me.contacto_parentesco||'';$('#iCT').value=me.contacto_tel||'';
+ const sel=(id,v)=>{if(v)$(id).value=v};paintAreas(me.area||'');sel('#iPiso',me.piso);sel('#iModo',me.modalidad);
+ $('#iCel').value=me.celular||'';$('#iCN').value=me.contacto_nombre||'';{const cp=me.contacto_parentesco||'';if(cp&&![...$('#iCP').options].some(o=>o.value===cp))$('#iCP').insertAdjacentHTML('beforeend',`<option>${esc(cp)}</option>`);$('#iCP').value=cp}$('#iCT').value=me.contacto_tel||'';
  $('#iEv').value=me.apoyo_evacuar||'Ninguno';
  document.querySelectorAll('#iCap input').forEach(i=>i.checked=(me.capacitaciones||[]).includes(i.value));
- $('#iSan').value=(meSalud&&meSalud.sangre)||'No sé';$('#iAl').value=(meSalud&&meSalud.alergias)||'';$('#iMed').value=(meSalud&&meSalud.medicamentos)||'';
+ $('#iSan').value=(meSalud&&meSalud.sangre)||'No sé';$('#iAl').value=(meSalud&&meSalud.alergias)||'';{const t=(meSalud&&meSalud.alergia_tipos)||[];document.querySelectorAll('#iAlT input').forEach(i=>i.checked=t.includes(i.value));if(!t.length&&meSalud&&meSalud.alergias)document.querySelector('#iAlT input[value="Otra"]').checked=true;syncAl()}
+ $('#iMed').value=(meSalud&&meSalud.medicamentos)||'';$('#iMedS').value=meSalud&&meSalud.medicamentos?'si':'no';syncMed();
  document.querySelectorAll('#iCond input').forEach(i=>i.checked=!!meSalud&&(meSalud.condiciones||[]).includes(i.value));$('#iCondO').value=(meSalud&&meSalud.condicion_otra)||'';syncOtra();
  $('#iInt').checked=!!me.interes_brigada;$('#iOk').checked=false}
 $('#fForm').onsubmit=async e=>{e.preventDefault();
  if(!$('#iNom').value.trim()){toast('Escriba su nombre completo');$('#iNom').focus();return}
  if(!$('#iOk').checked){toast('Confirme que la información es correcta');return}
  if(consent.c2===true&&otraBox.checked&&!$('#iCondO').value.trim()){toast('Escriba cuál es la otra condición');$('#iCondO').focus();return}
+ if($('#iArea').value==='__otra'&&!$('#iAreaO').value.trim()){toast('Escriba su área');$('#iAreaO').focus();return}
+ if(consent.c2===true&&!$('#iAl').hidden&&!$('#iAl').value.trim()){toast('Indique a qué es alérgico(a)');$('#iAl').focus();return}
+ if(consent.c2===true&&$('#iMedS').value==='si'&&!$('#iMed').value.trim()){toast('Escriba qué medicamentos toma');$('#iMed').focus();return}
+ const areaV=$('#iArea').value==='__otra'?$('#iAreaO').value.trim():$('#iArea').value;
  const sal=consent.c2===true,btn=e.submitter;if(btn)btn.disabled=true;
- const row={nombre:$('#iNom').value.trim(),area:$('#iArea').value,piso:$('#iPiso').value,modalidad:$('#iModo').value,celular:$('#iCel').value.trim(),
+ const row={nombre:$('#iNom').value.trim(),area:areaV,piso:$('#iPiso').value,modalidad:$('#iModo').value,celular:$('#iCel').value.trim(),
   contacto_nombre:$('#iCN').value.trim(),contacto_parentesco:$('#iCP').value.trim(),contacto_tel:$('#iCT').value.trim(),
   apoyo_evacuar:$('#iEv').value,interes_brigada:$('#iInt').checked,capacitaciones:[...document.querySelectorAll('#iCap input:checked')].map(i=>i.value),
   consent_general:true,consent_salud:sal,consent_at:new Date().toISOString(),revisado_at:new Date().toISOString()};
  try{const {data,error}=await sb.from('perfiles').update(row).eq('id',user.id).select().single();if(error)throw error;me=data;
-  if(sal){const s={user_id:user.id,sangre:$('#iSan').value,alergias:$('#iAl').value.trim(),medicamentos:$('#iMed').value.trim(),condiciones:[...document.querySelectorAll('#iCond input:checked')].map(i=>i.value),condicion_otra:otraBox.checked?($('#iCondO').value.trim()||null):null,updated_at:new Date().toISOString()};
+  if(sal){const s={user_id:user.id,sangre:$('#iSan').value,alergias:$('#iAl').hidden?'':$('#iAl').value.trim(),alergia_tipos:[...document.querySelectorAll('#iAlT input:checked')].map(i=>i.value),medicamentos:$('#iMedS').value==='si'?$('#iMed').value.trim():'',condiciones:[...document.querySelectorAll('#iCond input:checked')].map(i=>i.value),condicion_otra:otraBox.checked?($('#iCondO').value.trim()||null):null,updated_at:new Date().toISOString()};
    const r=await sb.from('salud').upsert(s).select().single();if(r.error)throw r.error;meSalud=r.data}
   else{await sb.from('salud').delete().eq('user_id',user.id);meSalud=null}
+  if(areaV&&!AREAS.includes(areaV)){await sb.from('areas').insert({nombre:areaV});loadAreas()}
   paintWho();toast('Ficha guardada');if(isBrig)await loadBrig();go('carne')}
  catch(err){fail(err,'No se pudo guardar la ficha: '+(err.message||''))}finally{if(btn)btn.disabled=false}};
 
+
+// ===== Listas de la ficha =====
+const ALT=['Ninguna conocida','Medicamentos','Alimentos','Picaduras de insectos','Látex','Polen o ambiente','Otra'];
+$('#iAlT').innerHTML=ALT.map(c=>`<label><input type="checkbox" value="${c}"> ${c}</label>`).join('');
+const syncAl=e=>{const boxes=[...document.querySelectorAll('#iAlT input')],none=boxes[0];
+ if(e&&e.target===none&&none.checked)boxes.slice(1).forEach(b=>b.checked=false);
+ if(e&&e.target!==none&&e.target&&e.target.checked)none.checked=false;
+ $('#iAl').hidden=!boxes.slice(1).some(b=>b.checked)};
+$('#iAlT').addEventListener('change',syncAl);
+const syncMed=()=>{$('#iMed').hidden=$('#iMedS').value!=='si'};$('#iMedS').onchange=syncMed;
+let AREAS=[];
+async function loadAreas(){const {data}=await sb.from('areas').select('nombre').order('nombre');AREAS=(data||[]).map(a=>a.nombre);paintAreas()}
+function paintAreas(cur){const v=cur!==undefined?cur:($('#iArea').value==='__otra'?$('#iAreaO').value:$('#iArea').value)||(me&&me.area)||'';
+ const list=[...new Set([...AREAS,...(v?[v]:[])])].sort((a,b)=>a.localeCompare(b,'es'));
+ $('#iArea').innerHTML='<option value="">Seleccione…</option>'+list.map(a=>`<option>${esc(a)}</option>`).join('')+'<option value="__otra">Otra (escribirla)</option>';
+ $('#iArea').value=v||'';syncArea()}
+const syncArea=()=>{$('#iAreaO').hidden=$('#iArea').value!=='__otra';if(!$('#iAreaO').hidden)$('#iAreaO').focus()};$('#iArea').onchange=syncArea;
+
 // ===== Mi carné =====
+const SIL=`<svg viewBox="0 0 120 160" aria-hidden="true"><rect width="120" height="160" fill="#e8ecf2"/><circle cx="60" cy="62" r="26" fill="#c3cad6"/><path d="M14 160c2-34 22-52 46-52s44 18 46 52z" fill="#c3cad6"/></svg>`;
+const alTxt=s=>{if(!s)return 'No autorizado';const t=(s.alergia_tipos||[]);if(t.includes('Ninguna conocida'))return 'Ninguna conocida';const lst=t.filter(x=>x!=='Otra');const d=(s.alergias||'').trim();return lst.length?lst.join(', ')+(d?': '+d:''):(d||'No indicadas')};
+const FOTO={};
+async function fotoUrl(uid,at){if(!at)return null;const k=uid+'|'+at;if(FOTO[k])return FOTO[k];const {data}=await sb.storage.from('fotos').createSignedUrl(uid+'.jpg',3600);if(data&&data.signedUrl)FOTO[k]=data.signedUrl+'&v='+encodeURIComponent(at);return FOTO[k]||null}
+async function subirFoto(file){if(!file)return;if(!/^image\//.test(file.type)){toast('Elija una imagen');return}
+ try{toast('Subiendo foto…');const bmp=await createImageBitmap(file);const W=360,H=480,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+  const sc=Math.max(W/bmp.width,H/bmp.height),w=bmp.width*sc,h=bmp.height*sc;g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(bmp,(W-w)/2,(H-h)/2,w,h);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+  const {error}=await sb.storage.from('fotos').upload(user.id+'.jpg',blob,{upsert:true,contentType:'image/jpeg',cacheControl:'60'});if(error)throw error;
+  const at=new Date().toISOString();const u=await sb.from('perfiles').update({foto_at:at}).eq('id',user.id).select().single();if(u.error)throw u.error;me=u.data;
+  toast('Foto actualizada');renderCarne()}catch(e){fail(e,'No se pudo subir la foto: '+(e.message||''))}}
+async function quitarFoto(){const {error}=await sb.storage.from('fotos').remove([user.id+'.jpg']);if(error)return fail(error);const u=await sb.from('perfiles').update({foto_at:null}).eq('id',user.id).select().single();if(!u.error)me=u.data;toast('Foto quitada');renderCarne()}
 function renderCarne(){const b=$('#carneBox');
  if(!me||!me.consent_general){b.innerHTML=`<div class="card empty"><span class="hero-ic big"><i data-lucide="contact"></i></span><h2>Aún no tiene carné</h2><p class="muted">Llene y guarde su ficha para generar su carné de emergencia.</p><button class="btn pri" id="gF">Ir a mi ficha</button></div>`;$('#gF').onclick=()=>go('ficha');return}
- const s=me.consent_salud&&meSalud,al=s?(s.alergias||'Ninguna indicada'):'No autorizado';
- b.innerHTML=`<div class="carne"><div class="ctop"><i data-lucide="shield-plus"></i> Carné de emergencia · Brigada</div><div class="who"><div class="av">${esc(ini(me.nombre))}</div><div><h2>${esc(me.nombre)}</h2><div style="opacity:.8">${esc(me.area||'—')} · ${esc(me.piso||'—')}</div></div></div>
- <div class="kv"><dl>
-  <div><dt><i data-lucide="droplet"></i> Tipo de sangre</dt><dd class="blood">${s?esc(s.sangre||'—'):'—'}</dd></div>
-  <div><dt><i data-lucide="triangle-alert"></i> Alergias</dt><dd>${esc(al)}</dd></div>
-  <div><dt><i data-lucide="phone"></i> Contacto de emergencia</dt><dd>${esc(me.contacto_nombre||'Sin indicar')}${me.contacto_parentesco?' ('+esc(me.contacto_parentesco)+')':''}<br>${esc(me.contacto_tel||'')}</dd></div>
- </dl></div></div>
+ const s=me.consent_salud&&meSalud,sangre=s&&s.sangre&&s.sangre!=='No sé'?s.sangre:'No indicado';
+ b.innerHTML=`<div class="idc" role="group" aria-label="Carné de emergencia">
+  <div class="idc-top"><svg width="22" height="22" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="9" fill="#16a34a"/><circle cx="21" cy="9" r="3.2" fill="#fff"/><path d="M19 13l-5 6 4 2-3 9M19 13l4 6 5 1M18 21l6 3 1 7" stroke="#fff" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>COOPEBANACIO R.L.</b><span>Brigada de Emergencias</span></div><em>Carné de emergencia</em></div>
+  <div class="idc-body">
+   <button class="idc-photo" id="phBtn" type="button" aria-label="${me.foto_at?'Cambiar foto':'Subir foto'}"><span id="phImg">${SIL}</span><span class="idc-ph-l"><i data-lucide="camera"></i>${me.foto_at?'Cambiar':'Subir foto'}</span></button>
+   <div class="idc-info">
+    <h2>${esc(me.nombre)}</h2>
+    <p class="idc-sub">${esc(me.area||'Área sin indicar')} · ${esc(me.piso||'Piso sin indicar')}</p>
+    <div class="idc-blood"><span>Sangre</span><b>${esc(sangre)}</b></div>
+    <dl><div><dt>Alergias</dt><dd>${esc(s?alTxt(s):'No autorizado')}</dd></div>
+    <div><dt>Contacto de emergencia</dt><dd>${esc(me.contacto_nombre||'Sin indicar')}${me.contacto_parentesco?' ('+esc(me.contacto_parentesco)+')':''}${me.contacto_tel?' · '+esc(me.contacto_tel):''}</dd></div></dl>
+   </div>
+  </div>
+  <div class="idc-foot"><span>En caso de emergencia: 911</span><span>${me.apoyo_evacuar&&me.apoyo_evacuar!=='Ninguno'?'Requiere apoyo para evacuar: '+esc(me.apoyo_evacuar.toLowerCase()):''}</span></div>
+ </div>
+ <input type="file" id="phIn" accept="image/*" hidden>
+ <div class="idc-act"><button class="btn" id="phUp"><i data-lucide="camera"></i> ${me.foto_at?'Cambiar foto':'Subir foto'}</button>${me.foto_at?'<button class="btn" id="phDel"><i data-lucide="x"></i> Quitar foto</button>':''}</div>
  <div class="card"><h3 class="sh"><span class="ib"><i data-lucide="heart-pulse"></i></span>Mis datos de salud</h3>${s?`<p>${(s.condiciones||[]).length?esc(s.condiciones.map(c=>c==='Otra'&&s.condicion_otra?'Otra: '+s.condicion_otra:c).join(', ')):'Sin condiciones indicadas'}${s.medicamentos?' · Medicamentos: '+esc(s.medicamentos):''}${me.apoyo_evacuar&&me.apoyo_evacuar!=='Ninguno'?' · Apoyo para evacuar: '+esc(me.apoyo_evacuar):''}</p>`:'<p class="muted">No autorizó compartir información de salud.</p>'}
  <p class="muted" style="font-size:13px">Última revisión: ${fF(me.revisado_at)}</p>
  <div class="grid2"><button class="btn" id="eF"><i data-lucide="pencil"></i> Actualizar ficha</button><button class="btn" id="dF"><i data-lucide="trash-2"></i> Borrar mis datos</button></div><div id="dWrap"></div></div>`;
  $('#eF').onclick=()=>go('ficha');
+ const pick=()=>$('#phIn').click();$('#phBtn').onclick=pick;$('#phUp').onclick=pick;$('#phIn').onchange=e=>subirFoto(e.target.files[0]);if($('#phDel'))$('#phDel').onclick=quitarFoto;
+ if(me.foto_at)fotoUrl(user.id,me.foto_at).then(u=>{if(u&&$('#phImg'))$('#phImg').innerHTML=`<img src="${esc(u)}" alt="Foto de ${esc(me.nombre)}">`});
  $('#dF').onclick=()=>{$('#dWrap').innerHTML=`<p style="margin:12px 0 6px;font-weight:600">¿Borrar su ficha, salud y reportes? No se puede deshacer.</p><div class="grid2"><button class="btn red" id="dSi">Sí, borrar</button><button class="btn" id="dNo">Cancelar</button></div>`;
   $('#dNo').onclick=renderCarne;
   $('#dSi').onclick=async()=>{const {error}=await sb.from('perfiles').delete().eq('id',user.id);if(error)return fail(error);toast('Sus datos fueron borrados');await sb.auth.signOut()}}}
@@ -515,7 +565,7 @@ async function loadBrig(){if(!isBrig)return;
  OFICIAL=b.data||[];CAPS=c.data||[];LOGS=d.data||[];
  const of=new Set(OFICIAL.filter(o=>o.verificado).map(o=>o.email));
  P=(a.data||[]).map(r=>({id:r.id,n:r.nombre,mail:r.email,area:r.area||'Por confirmar',piso:r.piso||'Por confirmar',modo:r.modalidad||'Presencial',ev:r.apoyo_evacuar||'',cn:r.contacto_nombre||'',cp:r.contacto_parentesco||'',ct:r.contacto_tel||'',salud:r.consent_salud,lleno:r.consent_general,rol:of.has(r.email)?'brigadista':'colaborador',
-  caps:CAPS.filter(x=>x.user_id===r.id).map(x=>({id:x.id,c:x.curso,vence:x.vence})),decl:r.capacitaciones||[],interes:!!r.interes_brigada,rev:r.revisado_at,yo:r.id===user.id,est:'none',loc:'',locd:''}));
+  caps:CAPS.filter(x=>x.user_id===r.id).map(x=>({id:x.id,c:x.curso,vence:x.vence})),decl:r.capacitaciones||[],interes:!!r.interes_brigada,foto_at:r.foto_at,rev:r.revisado_at,yo:r.id===user.id,est:'none',loc:'',locd:''}));
  applyRep()}
 function renderBrig(){const b=$('#brigBox');
  if(!isBrig){b.innerHTML=lockMsg('El panel de la brigada y las fichas médicas solo los ven los brigadistas.');return}
@@ -560,8 +610,8 @@ function list(){const t=q.toLowerCase();
 async function ficha(id){const p=P.find(x=>x.id===id),d=$('#dlg');if(!p)return;delete d.dataset.inc;
  let health='<p class="muted">Esta persona no autorizó compartir información de salud.</p>';
  if(p.salud){const {data,error}=await sb.rpc('ver_salud',{p_user:id});if(error)return fail(error);const s=data&&data[0];
-  health=s?`<dl><dt>Sangre</dt><dd>${esc(s.sangre||'—')}</dd><dt>Alergias</dt><dd>${esc(s.alergias||'Ninguna')}</dd><dt>Condiciones</dt><dd>${esc((s.condiciones||[]).map(c=>c==='Otra'&&s.condicion_otra?'Otra: '+s.condicion_otra:c).join(', ')||'Ninguna indicada')}</dd><dt>Medicamentos</dt><dd>${esc(s.medicamentos||'—')}</dd></dl>`:'<p class="muted">Autorizó compartir salud, pero no registró datos.</p>'}
- d.innerHTML=`<div class="dh"><h2 style="font-size:21px">${esc(p.n)}</h2><div style="opacity:.8">${esc(p.area)} · ${esc(p.piso)} · ${p.rol==='brigadista'?'Brigadista':'Colaborador'}</div></div><div class="db">
+  health=s?`<dl><dt>Sangre</dt><dd>${esc(s.sangre||'—')}</dd><dt>Alergias</dt><dd>${esc(alTxt(s))}</dd><dt>Condiciones</dt><dd>${esc((s.condiciones||[]).map(c=>c==='Otra'&&s.condicion_otra?'Otra: '+s.condicion_otra:c).join(', ')||'Ninguna indicada')}</dd><dt>Medicamentos</dt><dd>${esc(s.medicamentos||'—')}</dd></dl>`:'<p class="muted">Autorizó compartir salud, pero no registró datos.</p>'}
+ d.innerHTML=`<div class="dh dh-ph"><span class="dh-foto" id="dPh">${SIL}</span><div><h2 style="font-size:21px">${esc(p.n)}</h2><div style="opacity:.8">${esc(p.area)} · ${esc(p.piso)} · ${p.rol==='brigadista'?'Brigadista':'Colaborador'}</div></div></div><div class="db">
  ${p.lleno?health:'<p class="muted">Aún no ha llenado su ficha.</p>'}
  <dl style="margin-top:10px"><dt>Apoyo evacuar</dt><dd>${esc(p.ev||'Ninguno')}</dd><dt>Contacto</dt><dd>${esc(p.cn||'—')}${p.cp?' ('+esc(p.cp)+')':''}${p.ct?' · '+esc(p.ct):''}</dd>
  <dt>Declaró</dt><dd>${esc(p.decl.join(', ')||'—')}</dd><dt>Ficha revisada</dt><dd>${esc(fF(p.rev))}</dd></dl>
@@ -569,6 +619,7 @@ async function ficha(id){const p=P.find(x=>x.id===id),d=$('#dlg');if(!p)return;d
  <div class="search" style="margin-top:8px"><select id="cC" aria-label="Curso">${CAP.map(c=>`<option>${c}</option>`).join('')}</select><input type="date" id="cV" aria-label="Fecha de vencimiento"><button class="btn" id="cAdd"><i data-lucide="plus"></i> Agregar</button></div></div>
  ${p.salud?'<p class="log">La consulta de salud quedó registrada.</p>':''}<button class="btn pri" id="cl" style="margin-top:10px">Cerrar</button></div>`;
  if(!d.open)d.showModal();$('#cl').onclick=()=>{d.close();loadBrig().then(renderBrig)};
+ if(p.foto_at)fotoUrl(p.id,p.foto_at).then(u=>{if(u&&$('#dPh'))$('#dPh').innerHTML=`<img src="${esc(u)}" alt="">`});
  $('#cAdd').onclick=async()=>{const {error}=await sb.from('capacitaciones').insert({user_id:id,curso:$('#cC').value,vence:$('#cV').value||null});if(error)return fail(error);toast('Capacitación registrada');await loadBrig();ficha(id)};
  d.querySelectorAll('[data-dc]').forEach(x=>x.onclick=async()=>{const {error}=await sb.from('capacitaciones').delete().eq('id',+x.dataset.dc);if(error)return fail(error);await loadBrig();ficha(id)})}
 
@@ -1472,6 +1523,33 @@ input[type=text],input[type=tel],input[type=email],input[type=password],input[ty
  .orbit{transition:transform .25s ease}
 }
 @media(min-width:820px) and (max-height:800px){.lg-art{padding-top:32px!important;padding-bottom:32px!important}.lg-feat li{flex-direction:row;align-items:center;padding:12px 14px;gap:12px}.lg-feat small{font-size:12px}}
+</style>
+<style>
+/* Carné tipo credencial (proporción de tarjeta 85,6 × 54 mm) */
+.idc{width:100%;max-width:460px;margin:0 auto;aspect-ratio:1.586;display:flex;flex-direction:column;border-radius:16px;overflow:hidden;background:#fff;color:#0f172a;border:1px solid #e4e4e7;box-shadow:0 18px 40px -22px rgba(15,23,42,.55),inset 0 1px 0 #fff;font-size:12.5px}
+.idc-top{display:flex;align-items:center;gap:8px;padding:9px 14px;background:#0b1f4d;color:#fff}
+.idc-top b{display:block;font-size:12.5px;letter-spacing:.02em}.idc-top span{display:block;font-size:11px;opacity:.8}
+.idc-top em{margin-left:auto;font-style:normal;font-size:10.5px;font-weight:600;background:rgba(255,255,255,.14);padding:3px 8px;border-radius:999px;white-space:nowrap}
+.idc-body{flex:1;display:grid;grid-template-columns:30% minmax(0,1fr);gap:12px;padding:12px 14px 8px;min-height:0}
+.idc-photo{all:unset;position:relative;cursor:pointer;border-radius:10px;overflow:hidden;aspect-ratio:3/4;align-self:start;background:#e8ecf2;border:1px solid #d4d8e0}
+.idc-photo:focus-visible{outline:3px solid #6aa7ff}
+.idc-photo svg,.idc-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.idc-ph-l{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:4px;font-size:10.5px;font-weight:600;color:#fff;background:linear-gradient(transparent,rgba(15,23,42,.75));padding:14px 4px 5px}
+.idc-ph-l svg.lucide{width:12px;height:12px}
+.idc-info{min-width:0;display:flex;flex-direction:column}
+.idc-info h2{font-size:clamp(15px,4.2vw,19px);line-height:1.15;color:#0f172a;margin:0}
+.idc-sub{margin:2px 0 6px;color:#64708a;font-size:11.5px}
+.idc-blood{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:8px;padding:3px 8px;margin-bottom:6px}
+.idc-blood span{font-size:10.5px;font-weight:600;text-transform:none}.idc-blood b{font-size:14px}
+.idc dl{margin:0;display:grid;gap:4px}
+.idc dt{font-size:10px;color:#64708a;font-weight:600}.idc dd{margin:0;font-size:11.5px;font-weight:600;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.idc-foot{display:flex;justify-content:space-between;gap:8px;padding:6px 14px;font-size:10.5px;font-weight:600;color:#fff;background:#16a34a}
+.idc-act{display:flex;gap:8px;justify-content:center;margin:12px 0 14px;flex-wrap:wrap}
+.idc-act .btn{width:auto}
+@media(max-width:500px){.idc{aspect-ratio:auto}.idc-body{padding-bottom:12px}.idc dd{-webkit-line-clamp:3}}
+.dh-ph{display:flex;align-items:center;gap:14px}
+.dh-foto{width:56px;height:74px;border-radius:8px;overflow:hidden;flex:none;background:#e8ecf2}
+.dh-foto svg,.dh-foto img{width:100%;height:100%;object-fit:cover;display:block}
 </style>
 </body>
 </html>
