@@ -429,7 +429,7 @@ const VAPID='BHtzruiwR6Rtu1U4JH014vseLFbKt8_SpxLLXdfhUr4wGdFTgZH0Q9CODvFSbOvOwXx
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let swReg=null;
-const APP_VER='2026-12-10l';
+const APP_VER='2026-12-10m';
 async function revisarVersion(){try{const r=await fetch('/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
  if(v&&v!==APP_VER){const f=document.getElementById('fForm');const editando=f&&document.getElementById('v-ficha').classList.contains('on')&&f.contains(document.activeElement);if(!editando)location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revisarVersion()});setInterval(revisarVersion,5*60*1000);revisarVersion();
@@ -745,6 +745,25 @@ async function stop(){const {error}=await sb.from('emergencias').update({activa:
 
 // ===== Atenciones =====
 async function loadInc(){if(!isBrig)return;const {data,error}=await sb.from('atenciones').select('*, revaloraciones(*)').order('created_at',{ascending:false});if(error)return fail(error);INC=data||[]}
+async function saludDe(pid){const p=P.find(x=>x.id===pid);if(!p)return null;let s=null,err=null;
+ if(p.lleno&&p.salud){const {data,error}=await sb.rpc('ver_salud',{p_user:pid});if(error)err=error;else s=data&&data[0]||null}
+ const al=s?alTxt(s):'',cond=s?((s.condiciones||[]).map(c=>c==='Otra'&&s.condicion_otra?'Otra: '+s.condicion_otra:c).join(', ')):'',med=s&&s.medicamentos&&!/^ning/i.test(s.medicamentos)?s.medicamentos:'';
+ const hayAl=!!(s&&al&&!/ninguna/i.test(al)),hayCond=!!cond,hayMed=!!med,ev=p.ev&&p.ev!=='Ninguno'?p.ev:'';
+ return {p,s,err,al,cond,med,ev,riesgo:hayAl||hayCond||hayMed||!!ev,hayAl,hayCond,hayMed}}
+function saludHTML(h){if(!h)return'';const p=h.p;
+ if(!p.lleno)return`<div class="sal-av neutro"><b><i data-lucide="info"></i> ${esc(p.n)} aún no ha llenado su ficha.</b><span>No hay antecedentes de salud registrados. Pregunte directamente si puede.</span></div>`;
+ if(h.err)return`<div class="sal-av neutro"><b><i data-lucide="info"></i> No se pudieron consultar los antecedentes.</b><span>${esc(h.err.message||'')}</span></div>`;
+ if(!p.salud||!h.s)return`<div class="sal-av neutro"><b><i data-lucide="info"></i> ${esc(p.n)} no autorizó compartir información de salud.</b><span>Pregunte directamente si puede.${p.cn?' Contacto: '+esc(p.cn)+(p.cp?' ('+esc(p.cp)+')':'')+(p.ct?' · '+esc(p.ct):''):''}</span></div>`;
+ const r=(k,v,warn)=>`<div class="${warn?'w':''}"><dt>${k}</dt><dd>${esc(v)}</dd></div>`;
+ return`<div class="sal-av ${h.riesgo?'riesgo':'ok'}" role="alert"><b><i data-lucide="${h.riesgo?'triangle-alert':'shield-check'}"></i> ${h.riesgo?'Atención: antecedentes de salud':'Sin antecedentes de riesgo registrados'}</b>
+ <dl>${r('Tipo de sangre',h.s.sangre==='No sé'?'No lo sabe':(h.s.sangre||'—'),false)}${r('Alergias',h.al||'—',h.hayAl)}${r('Condiciones',h.cond||'Ninguna indicada',h.hayCond)}${r('Medicamentos',h.med||'Ninguno',h.hayMed)}${h.ev?r('Apoyo para evacuar',h.ev,true):''}${r('Contacto de emergencia',(p.cn||'—')+(p.cp?' ('+p.cp+')':'')+(p.ct?' · '+p.ct:''),false)}</dl>
+ <span class="sal-pie">Información declarada por la persona en su ficha. Confírmela con ella si está consciente. Esta consulta queda registrada.</span></div>`}
+async function avisoSalud(pid){const box=$('#aSal');if(!box)return;box.innerHTML='';if(!pid||pid==='0')return;
+ box.innerHTML='<p class="muted" style="font-size:13px">Consultando antecedentes…</p>';const h=await saludDe(pid);if($('#aPer').value!==pid)return;
+ box.innerHTML=saludHTML(h);try{lucide.createIcons()}catch(e){}
+ if(h&&h.p.lleno&&h.s){const d=$('#dlg');delete d.dataset.inc;
+  d.innerHTML=`<div class="dh ${h.riesgo?'dh-warn':''}"><h2 style="font-size:21px">${h.riesgo?'⚠ Tenga cuidado':'Antecedentes de salud'}</h2><div style="opacity:.9">${esc(h.p.n)} · ${esc(h.p.area||'')} · ${esc(h.p.piso||'')}</div></div><div class="db">${saludHTML(h)}<button class="btn pri" id="salOk" style="margin-top:12px;width:100%">Entendido, continuar con la atención</button></div>`;
+  if(!d.open)d.showModal();try{lucide.createIcons()}catch(e){}$('#salOk').onclick=()=>d.close();$('#salOk').focus()}}
 function svInputs(p){return `<table class="svin"><thead><tr><th scope="col">Signo</th><th scope="col">Valor</th></tr></thead><tbody>
   <tr><th scope="row"><label for="${p}Fc">Frecuencia cardíaca (pulso)</label><small>lpm</small></th><td><input type="number" id="${p}Fc" inputmode="numeric" min="0" max="300" placeholder="Número"></td></tr>
   <tr><th scope="row"><label for="${p}Ps">Presión arterial</label><small>mmHg</small></th><td><div class="pa"><input type="number" id="${p}Ps" inputmode="numeric" min="0" max="300" placeholder="Sist." aria-label="Presión sistólica"><b>/</b><input type="number" id="${p}Pd" inputmode="numeric" min="0" max="200" placeholder="Diast." aria-label="Presión diastólica"></div></td></tr>
@@ -761,7 +780,7 @@ const svVacio=r=>['fc','pa_sis','pa_dia','fr','temp','spo2','avdi','glucemia'].e
 function formHTML(){return `<form class="incf" id="incF" autocomplete="off">
  <div class="grid2"><div><label class="f" for="aFe">Fecha</label><input type="date" id="aFe" value="${hoy()}"></div><div><label class="f" for="aHo">Hora</label><input type="time" id="aHo" value="${ahora()}"></div></div>
  <div class="grid2"><div><label class="f" for="aPiso">Lugar</label><select id="aPiso"><option>Piso 1</option><option>Piso 2</option><option>Piso 3</option><option>Piso 4</option><option>Piso 5</option><option>Fuera del edificio</option></select></div><div><label class="f" for="aSitio">Sitio</label><input type="text" id="aSitio" placeholder="Ej.: sala de capacitación"></div></div>
- <label class="f" for="aPer">Persona atendida <span class="req">*</span></label><select id="aPer"><option value="">Seleccione…</option>${P.map(p=>`<option value="${esc(p.id)}">${esc(p.n)}</option>`).join('')}<option value="0">Otra persona o visitante</option></select>
+ <label class="f" for="aPer">Persona atendida <span class="req">*</span></label><select id="aPer"><option value="">Seleccione…</option>${P.map(p=>`<option value="${esc(p.id)}">${esc(p.n)}</option>`).join('')}<option value="0">Otra persona o visitante</option></select><div id="aSal" aria-live="polite"></div>
  <input type="text" id="aOtro" placeholder="Nombre completo" hidden style="margin-top:8px">
  <label class="f" for="aCed">Cédula</label><input type="text" id="aCed" placeholder="0-0000-0000" inputmode="numeric">
  <label class="f" for="aSi">Situación <span class="req">*</span></label><textarea id="aSi" placeholder="Ej.: mareo y pérdida momentánea del equilibrio"></textarea>
@@ -779,7 +798,7 @@ function renderInc(mode){const b=$('#incBox');if(!isBrig){b.innerHTML='';return}
  ${incForm?formHTML():''}
  <ul class="plist il">${INC.length?INC.slice().sort((a,c)=>(!!a.cerrado_at-!!c.cerrado_at)||c.id-a.id).map(i=>`<li><div class="nm"><b>${esc(i.persona_nombre)}</b><span class="muted">${fF(i.fecha)} · ${fH(i.hora)} · ${esc(i.piso||'')}${i.sitio?', '+esc(i.sitio):''}</span><span class="muted">${esc(i.situacion)}</span></div><span class="tag ${i.cerrado_at?'':'warn'}">${i.cerrado_at?'<i data-lucide="lock"></i>Cerrado':'<i data-lucide="clock"></i>Abierto'}</span><button class="iconbtn" data-i="${+i.id}"><i data-lucide="eye"></i>Ver</button></li>`).join(''):'<li class="muted">Sin atenciones registradas.</li>'}</ul></div>`;
  $('#nInc').onclick=()=>{incForm=!incForm;renderInc();if(incForm)$('#aFe').focus()};
- if(incForm){$('#aPer').onchange=e=>{$('#aOtro').hidden=e.target.value!=='0'};$('#aTr').onchange=e=>{$('#aTrd').hidden=e.target.value==='No requerido'};
+ if(incForm){$('#aPer').onchange=e=>{$('#aOtro').hidden=e.target.value!=='0';avisoSalud(e.target.value)};$('#aTr').onchange=e=>{$('#aTrd').hidden=e.target.value==='No requerido'};
   $('#incF').onsubmit=async e=>{e.preventDefault();const pv=$('#aPer').value,pp=P.find(p=>p.id===pv);
    const pn=pv==='0'?$('#aOtro').value.trim():(pp||{}).n;
    if(!pn){toast('Indique la persona atendida');$('#aPer').focus();return}
@@ -794,7 +813,9 @@ function renderInc(mode){const b=$('#incBox');if(!isBrig){b.innerHTML='';return}
 async function verInc(id){const i=INC.find(x=>x.id===id),d=$('#dlg');if(!i)return;d.dataset.inc=id;
  const {data:SV}=await sb.from('signos_vitales').select('*').eq('atencion_id',id).order('registrado_at');const sv=SV||[];const rv=(i.revaloraciones||[]).slice().sort((a,c)=>a.id-c.id);
  const row=(k,v)=>`<dt>${k}</dt><dd>${esc(v||'—')}</dd>`;
+ const salHtml=i.persona_id&&!i.cerrado_at&&P.find(x=>x.id===i.persona_id)?saludHTML(await saludDe(i.persona_id)):'';
  d.innerHTML=`<div class="dh"><h2 style="font-size:21px">${esc(i.persona_nombre)}</h2><div style="opacity:.85">${fF(i.fecha)} · ${fH(i.hora)} · ${i.cerrado_at?'Cerrado':'Abierto'}</div></div><div class="db">
+ ${salHtml}
  <dl class="inc">${row('Lugar',(i.piso||'')+(i.sitio?', '+i.sitio:''))}${row('Cédula',i.cedula)}${row('Situación',i.situacion)}${row('Valoración',i.valoracion)}${row('Acciones realizadas',i.acciones)}${row('Traslado',(i.traslado||'')+(i.traslado_detalle?' — '+i.traslado_detalle:''))}${row('Observaciones',i.observaciones)}</dl>
 
  <div class="sep" id="svHist"><h3 style="font-size:17px">Signos vitales</h3>${sv.length?`<div class="scroll"><table class="svt"><thead><tr><th>Hora</th><th>FC<small>lpm</small></th><th>PA<small>mmHg</small></th><th>FR<small>rpm</small></th><th>T°<small>°C</small></th><th>SpO₂<small>%</small></th><th>AVDI</th><th>Glucemia<small>mg/dL</small></th><th>Nota</th></tr></thead><tbody>${sv.map(v=>`<tr><td>${esc(fDT(v.registrado_at))}</td><td>${v.fc??'—'}</td><td>${v.pa_sis!=null||v.pa_dia!=null?(v.pa_sis??'—')+'/'+(v.pa_dia??'—'):'—'}</td><td>${v.fr??'—'}</td><td>${v.temp??'—'}</td><td>${v.spo2??'—'}</td><td>${esc(v.avdi||'—')}</td><td>${v.glucemia??'—'}</td><td>${esc(v.nota||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Sin registros.</p>'}
@@ -1777,6 +1798,27 @@ html.lq-refract .lq{-webkit-backdrop-filter:blur(3px) url(#lgR) blur(9px) satura
 }
 .me .btn{white-space:nowrap}
 @media(max-width:420px){.me .btn{font-size:14.5px;padding-left:8px;padding-right:8px;gap:6px}}
+
+.sal-av{margin:10px 0 4px;border-radius:14px;padding:12px 14px;border:1px solid var(--line);background:var(--soft);font-size:14px}
+.sal-av>b{display:flex;align-items:center;gap:8px;font-size:15px;margin-bottom:6px}
+.sal-av>b svg.lucide{width:18px;height:18px;flex:none}
+.sal-av>span{display:block;color:var(--mut);font-size:13px}
+.sal-av dl{margin:4px 0 8px;display:grid}
+.sal-av dl>div{display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.sal-av dl>div:last-child{border-bottom:0}
+.sal-av dt{color:var(--mut);font-size:13px}.sal-av dd{margin:0;font-weight:600}
+.sal-av dl>div.w dd{color:var(--brig)}
+.sal-av.riesgo{background:light-dark(#fff4ec,#3a2412);border-color:light-dark(#f8c9a3,#6b4320)}
+.sal-av.riesgo>b{color:light-dark(#9a3412,#fdba74)}
+.sal-av.ok>b{color:var(--safe)}
+.sal-av .sal-pie{font-size:12px}
+.dh-warn{background:linear-gradient(135deg,#c2410c,#b8202b)!important;color:#fff}
+@media(max-width:420px){.sal-av dl>div{grid-template-columns:110px minmax(0,1fr)}}
+
+#dlg .sal-av dl{display:grid!important;grid-template-columns:1fr!important;gap:0!important}
+#dlg .sal-av dl>div{display:grid!important;grid-template-columns:120px minmax(0,1fr)!important}
+#dlg .sal-av dt,#dlg .sal-av dd{margin:0;padding:0}
+.dh-warn h2,.dh-warn div{color:#fff!important;opacity:1!important}
 </style>
 
 <script>
