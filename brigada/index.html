@@ -427,7 +427,7 @@ const VAPID='BHtzruiwR6Rtu1U4JH014vseLFbKt8_SpxLLXdfhUr4wGdFTgZH0Q9CODvFSbOvOwXx
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let swReg=null;
-const APP_VER='2026-12-10h';
+const APP_VER='2026-12-10i';
 async function revisarVersion(){try{const r=await fetch('/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
  if(v&&v!==APP_VER){const f=document.getElementById('fForm');const editando=f&&document.getElementById('v-ficha').classList.contains('on')&&f.contains(document.activeElement);if(!editando)location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revisarVersion()});setInterval(revisarVersion,5*60*1000);revisarVersion();
@@ -1705,8 +1705,10 @@ html.lq-refract .lq{-webkit-backdrop-filter:blur(3px) url(#lgR) blur(9px) satura
 /* Botón público de la pantalla de ingreso */
 .lg-sos{overflow:hidden;background:linear-gradient(110deg,#c81e1e,#ef4444 45%,#c81e1e)!important;background-size:220% 100%!important;animation:lgSosBg 4s ease-in-out infinite}
 .lg-sos::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.38),transparent);transform:skewX(-18deg);animation:lgShine 3.2s ease-in-out infinite;pointer-events:none}
-.lg-sos .fi{position:relative;animation:sosIc 1.6s ease-in-out infinite}
-.lg-sos .fi::before{content:"";position:absolute;inset:-4px;border-radius:inherit;border:2px solid rgba(255,255,255,.7);animation:fiPulse 1.6s ease-out infinite}
+.lg-sos .fi{position:relative;animation:none!important;transform:none!important}
+.lg-sos .fi svg{animation:sosIc 1.6s ease-in-out infinite;transform-origin:50% 80%}
+.lg-sos .fi::before{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid rgba(255,255,255,.7);animation:fiPulse 1.6s ease-out infinite;pointer-events:none}
+@media(max-width:819px){.lg-form{padding-bottom:calc(150px + env(safe-area-inset-bottom))!important}.lg-sos small{font-size:12.5px}}
 @media(min-width:820px){.lg-sos{position:relative}}
 @keyframes lgSosBg{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
 @keyframes lgShine{0%{left:-60%}55%,100%{left:130%}}
