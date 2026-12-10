@@ -429,7 +429,7 @@ const VAPID='BHtzruiwR6Rtu1U4JH014vseLFbKt8_SpxLLXdfhUr4wGdFTgZH0Q9CODvFSbOvOwXx
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let swReg=null;
-const APP_VER='2026-12-10m';
+const APP_VER='2026-12-10n';
 async function revisarVersion(){try{const r=await fetch('/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
  if(v&&v!==APP_VER){const f=document.getElementById('fForm');const editando=f&&document.getElementById('v-ficha').classList.contains('on')&&f.contains(document.activeElement);if(!editando)location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revisarVersion()});setInterval(revisarVersion,5*60*1000);revisarVersion();
@@ -674,7 +674,7 @@ let rtOk=false,pollT=null;
 const onEmerView=()=>$('#v-emer').classList.contains('on');
 const typing=box=>{const a=document.activeElement;return !!(a&&box&&box.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))};
 let lastSig='',tyOpen=false;
-const sig=()=>JSON.stringify([emer&&emer.id,[...REP.values()].map(r=>[r.user_id,r.estado,r.ubicacion,r.detalle]),AVISOS.map(a=>[a.id,a.atendido]),INC.map(i=>[i.id,!!i.cerrado_at,(i.revaloraciones||[]).length,i.emergencia_id]),Object.values(PROT).map(p=>[p.pasos.length,p.oficial,p.updated_at])]);
+const sig=()=>JSON.stringify([emer&&emer.id,[...REP.values()].map(r=>[r.user_id,r.estado,r.ubicacion,r.detalle,r.ayuda_tipo,r.lat,r.atiende_por,r.resuelto_at]),AVISOS.map(a=>[a.id,a.atendido]),INC.map(i=>[i.id,!!i.cerrado_at,(i.revaloraciones||[]).length,i.emergencia_id]),Object.values(PROT).map(p=>[p.pasos.length,p.oficial,p.updated_at])]);
 function renderIfChanged(){const k=sig();if(k!==lastSig&&onEmerView())renderEmer()}
 async function refreshEmer(silent){const was=emer&&emer.id;await loadEmer();
  if(!was&&emer){toast('¡Emergencia activa! Siga el protocolo y repórtese');go('emer');if(window.alarmaEmergencia&&!(emer.iniciada_por&&user&&emer.iniciada_por===user.id))window.alarmaEmergencia(emer)}
@@ -698,6 +698,39 @@ function subscribe(){if(chan)sb.removeChannel(chan);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user){refreshEmer(true);refreshBrig()}});
 async function loadAvisos(){if(!isBrig)return;const {data}=await sb.from('avisos').select('*').order('created_at',{ascending:false}).limit(30);AVISOS=data||[]}
 
+const fHora=t=>t?new Date(t).toLocaleTimeString('es-CR',{hour:'numeric',minute:'2-digit'}):'';
+const AYUDAS=['Estoy herido(a)','Me siento mal','Estoy atrapado(a) o no puedo salir','Necesito apoyo para movilizarme','Otro'];let mTipo=null;
+function solHTML(){const pend=[...REP.values()].filter(r=>r.estado==='help');if(!pend.length)return'';
+ const abiertas=pend.filter(r=>!r.resuelto_at).sort((a,c)=>(!!a.atiende_por-!!c.atiende_por)||new Date(a.at)-new Date(c.at)),cerr=pend.filter(r=>r.resuelto_at);
+ const nom=id=>{const p=P.find(x=>x.id===id);return p?p.n:'Colaborador'};
+ const item=r=>{const p=P.find(x=>x.id===r.user_id),mio=r.atiende_por===user.id;
+  return `<li class="sol ${r.atiende_por?'asig':'nueva'}"><div class="sol-h"><div class="av">${esc(ini(nom(r.user_id)))}</div><div class="nm"><b>${esc(nom(r.user_id))} solicitó ayuda</b><span class="muted">${esc(fDT(r.at))}${p?' · '+esc(p.area||'')+' · '+esc(p.piso||''):''}</span></div>
+  <span class="tag ${r.atiende_por?'warn':'red'}">${r.atiende_por?(mio?'Usted la atiende':'En atención'):'Sin asignar'}</span></div>
+  <dl class="sol-dl"><div><dt>Tipo de ayuda</dt><dd>${esc(r.ayuda_tipo||'No indicó')}</dd></div><div><dt>Ubicación</dt><dd>${esc(r.ubicacion||'No indicó')}${r.detalle?' · '+esc(r.detalle):''}${r.lat!=null?` · <a href="https://www.google.com/maps?q=${+r.lat},${+r.lng}" target="_blank" rel="noopener">Ver en el mapa (GPS)</a>`:''}</dd></div>
+  ${r.atiende_por?`<div><dt>Responsable</dt><dd>${esc(r.atiende_nombre||'Brigadista')} · desde ${esc(fHora(r.atiende_at))}</dd></div>`:''}</dl>
+  <div class="sol-a">${!r.atiende_por?`<button class="btn pri" data-tomar="${esc(r.user_id)}"><i data-lucide="footprints"></i> Voy a atender</button>`:''}
+  ${p?`<button class="btn" data-salv="${esc(r.user_id)}"><i data-lucide="heart-pulse"></i> Antecedentes</button>`:''}
+  ${r.atiende_por?`<button class="btn" data-regat="${esc(r.user_id)}"><i data-lucide="clipboard-plus"></i> Registrar atención</button><button class="btn red" data-cerrar="${esc(r.user_id)}"><i data-lucide="circle-check-big"></i> Cerrar solicitud</button>`:''}</div></li>`};
+ return `<div class="card hz sol-card"><div class="ih"><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="hand-helping"></i></span>Solicitudes de ayuda</h3>${abiertas.length?`<span class="tag red">${abiertas.length} abierta${abiertas.length>1?'s':''}</span>`:''}</div>
+ ${abiertas.length?`<ul class="plist sol-l">${abiertas.map(item).join('')}</ul>`:'<p class="muted" style="margin:8px 0 0">No hay solicitudes abiertas.</p>'}
+ ${cerr.length?`<details class="sol-cerr"><summary>${cerr.length} cerrada${cerr.length>1?'s':''}</summary><ul class="plist">${cerr.map(r=>`<li><div class="nm"><b>${esc(nom(r.user_id))}</b><span class="muted">${esc(r.ayuda_tipo||'Ayuda')} · cerrada por ${esc(r.resuelto_nombre||'brigadista')} a las ${esc(fHora(r.resuelto_at))}${r.resuelto_nota?' · '+esc(r.resuelto_nota):''}</span></div></li>`).join('')}</ul></details>`:''}</div>`}
+function bindSol(b){
+ b.querySelectorAll('[data-tomar]').forEach(x=>x.onclick=async()=>{x.disabled=true;const id=x.dataset.tomar;
+  const {data,error}=await sb.from('reportes').update({atiende_por:user.id,atiende_nombre:me.nombre||user.email,atiende_at:new Date().toISOString()}).eq('emergencia_id',emer.id).eq('user_id',id).is('atiende_por',null).select().maybeSingle();
+  if(error){x.disabled=false;return fail(error)}if(!data){toast('Otro brigadista ya tomó esta solicitud');await refreshEmer(true);return}
+  REP.set(id,data);toast('Los demás brigadistas ya saben que usted la atiende');renderEmer()});
+ b.querySelectorAll('[data-salv]').forEach(x=>x.onclick=async()=>{const h=await saludDe(x.dataset.salv),d=$('#dlg');delete d.dataset.inc;
+  d.innerHTML=`<div class="dh ${h&&h.riesgo?'dh-warn':''}"><h2 style="font-size:21px">${h&&h.riesgo?'⚠ Tenga cuidado':'Antecedentes de salud'}</h2><div>${esc(h?h.p.n:'')}</div></div><div class="db">${saludHTML(h)}<button class="btn pri" id="salOk" style="margin-top:12px;width:100%">Entendido</button></div>`;
+  if(!d.open)d.showModal();try{lucide.createIcons()}catch(e){}$('#salOk').onclick=()=>d.close()});
+ b.querySelectorAll('[data-regat]').forEach(x=>x.onclick=()=>{incForm=true;renderInc();const sel=$('#aPer');if(sel){sel.value=x.dataset.regat;sel.dispatchEvent(new Event('change'));const r=REP.get(x.dataset.regat);if(r){const sp=$('#aSi');if(sp&&!sp.value)sp.value=(r.ayuda_tipo||'')+(r.detalle?' · '+r.detalle:'')}$('#incF').scrollIntoView({block:'start'})}});
+ b.querySelectorAll('[data-cerrar]').forEach(x=>x.onclick=()=>{const id=x.dataset.cerrar,r=REP.get(id),p=P.find(q=>q.id===id),d=$('#dlg');delete d.dataset.inc;
+  d.innerHTML=`<div class="dh dh-warn"><h2 style="font-size:21px">¿Cerrar esta solicitud de ayuda?</h2><div>${esc(p?p.n:'Colaborador')} · ${esc(r&&r.ayuda_tipo||'Ayuda')}</div></div><div class="db">
+  <p class="warnbox"><b>¿Está seguro de cerrar el reporte individual de ayuda?</b><br>Ciérrelo solo si la persona ya fue atendida o está segura. Los demás brigadistas verán que quedó cerrada.</p>
+  <label class="f" for="cNota">¿Cómo se resolvió? (opcional)</label><input type="text" id="cNota" maxlength="200" placeholder="Ej.: se trasladó al punto de reunión, se atendió y está estable">
+  <div class="grid2" style="margin-top:14px"><button class="btn" id="cNo">Cancelar</button><button class="btn red" id="cSi"><i data-lucide="circle-check-big"></i> Sí, cerrar solicitud</button></div></div>`;
+  if(!d.open)d.showModal();try{lucide.createIcons()}catch(e){}$('#cNo').onclick=()=>d.close();
+  $('#cSi').onclick=async()=>{$('#cSi').disabled=true;const {data,error}=await sb.from('reportes').update({resuelto_por:user.id,resuelto_nombre:me.nombre||user.email,resuelto_at:new Date().toISOString(),resuelto_nota:$('#cNota').value.trim()||null}).eq('emergencia_id',emer.id).eq('user_id',id).select().single();
+   if(error){$('#cSi').disabled=false;return fail(error)}REP.set(id,data);d.close();toast('Solicitud de ayuda cerrada');renderEmer()}})}
 function renderEmer(){lastSig=sig();renderInc('auto');setTimeout(()=>window.__brMapUpd&&window.__brMapUpd());const b=$('#emerBox');
  const keep={loc:$('#mLoc')&&$('#mLoc').value,ld:$('#mLd')&&$('#mLd').value,f:document.activeElement&&document.activeElement.id};
  const av=isBrig?AVISOS.filter(a=>!a.atendido):[];
@@ -707,26 +740,31 @@ function renderEmer(){lastSig=sig();renderInc('auto');setTimeout(()=>window.__br
   :`<div class="card calm"><span class="hero-ic big ok"><i data-lucide="shield-check"></i></span><h2>Sin emergencias activas</h2><p class="muted">Si la brigada activa una alerta, aparecerá aquí para que se reporte.</p></div>`);
   if(isBrig){$('#sos').onclick=()=>{tyOpen=true;$('#ty').hidden=false;$('#ty').scrollIntoView({block:'nearest'})};$('#ty').querySelectorAll('button').forEach(x=>x.onclick=()=>start(x.dataset.t))}
   bindAvisos(b);return}
- const pres=P.filter(p=>p.modo!=='Teletrabajo'),ok=pres.filter(p=>p.est==='ok').length,hl=pres.filter(p=>p.est==='help').length,nr=pres.length-ok-hl,N=pres.length||1;
+ const pres=P.filter(p=>p.modo!=='Teletrabajo'),ok=pres.filter(p=>p.est==='ok').length,hl=pres.filter(p=>p.est==='help'&&!(REP.get(p.id)||{}).resuelto_at).length,at2=pres.filter(p=>p.est==='help'&&(REP.get(p.id)||{}).resuelto_at).length,nr=pres.length-ok-hl-at2,N=pres.length||1;
  const C=2*Math.PI*58,seg=(n,o,col)=>`<circle cx="75" cy="75" r="58" fill="none" stroke="${col}" stroke-width="16" stroke-dasharray="${C*n/N} ${C}" stroke-dashoffset="${-C*o/N}" transform="rotate(-90 75 75)"/>`;
  const med=emer.tipo==='Emergencia médica',pr=PROT[emer.tipo];
  const atE=INC.filter(i=>i.emergencia_id===emer.id);
  const medBrig=isBrig?`<div class="sep" style="margin-top:12px"><h3 class="sh" style="font-size:16px;margin-bottom:6px"><span class="ib"><i data-lucide="stethoscope"></i></span>Atención y signos vitales</h3>${atE.length?`<ul class="plist">${atE.map(i=>`<li><div class="nm"><b>${esc(i.persona_nombre)}</b><span class="muted">${esc(i.situacion)}</span></div><button class="btn grn" data-sv="${+i.id}" style="width:auto"><i data-lucide="activity"></i> Signos vitales</button></li>`).join('')}</ul>`:'<p class="muted" style="margin:0 0 8px">Registre a la persona atendida para anotar sus signos vitales.</p>'}<button class="btn pri" id="medNew" style="width:100%;margin-top:8px"><i data-lucide="plus"></i> Registrar persona atendida</button></div>`:'';
  const protHTML=med?`<div class="card prot med"><h3 class="sh"><span class="ib"><i data-lucide="heart-pulse"></i></span>Emergencia médica en curso</h3><p style="margin:0">La brigada está atendiendo la situación. Si usted necesita ayuda, use el botón «Necesito ayuda». Solo la brigada puede cerrar el caso.</p>${medBrig}</div>`
   :`<div class="card prot"><div class="ih"><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="${PI[emer.tipo]||'siren'}"></i></span>Qué hacer ahora · ${esc(emer.tipo)}</h3>${pr&&!pr.oficial?'<span class="tag warn">Borrador</span>':''}</div>${pr&&pr.pasos.length?`<ol class="prot-ol">${pr.pasos.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'<p class="muted">Siga las indicaciones de la brigada.</p>'}</div>`;
- b.innerHTML=avHTML+protHTML+`<div class="card hz"><h2>${esc(emer.tipo)} · pase de lista</h2><p class="muted">Inicio: ${esc(fDT(emer.inicio))}</p>
+ const mr=user&&REP.get(user.id),miSol=!isBrig&&mr&&mr.estado==='help'?`<div class="card hz mi-sol ${mr.resuelto_at?'ok':mr.atiende_por?'asig':''}"><h3 class="sh" style="margin:0 0 4px"><span class="ib"><i data-lucide="${mr.resuelto_at?'circle-check-big':mr.atiende_por?'footprints':'hourglass'}"></i></span>${mr.resuelto_at?'Su solicitud de ayuda fue cerrada':mr.atiende_por?esc(mr.atiende_nombre||'Un brigadista')+' va a atenderle':'La brigada recibió su solicitud de ayuda'}</h3><p class="muted" style="margin:0">${mr.resuelto_at?'Si todavía necesita ayuda, vuelva a tocar «Necesito ayuda».':mr.atiende_por?'Quédese donde está si es seguro. Va en camino desde las '+esc(fHora(mr.atiende_at))+'.':'Quédese donde está si es seguro. En cuanto un brigadista la tome, lo verá aquí.'}</p></div>`:'';
+ b.innerHTML=avHTML+(isBrig?solHTML():miSol)+protHTML+`<div class="card hz"><h2>${esc(emer.tipo)} · pase de lista</h2><p class="muted">Inicio: ${esc(fDT(emer.inicio))}</p>
  ${isBrig?`<div class="ring"><svg viewBox="0 0 150 150" role="img" aria-label="${ok} a salvo, ${hl} necesitan ayuda, ${nr} sin reportar"><circle cx="75" cy="75" r="58" fill="none" stroke="var(--line)" stroke-width="16"/>${seg(ok,0,'#16a34a')}${seg(hl,ok,'#dc2626')}<text x="75" y="72" text-anchor="middle" font-weight="700" font-size="32" fill="currentColor">${ok}/${pres.length}</text><text x="75" y="94" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">a salvo</text></svg>
- <div><p><span class="tag ok"><i data-lucide="circle-check"></i>${ok} a salvo</span></p><p><span class="tag red"><i data-lucide="circle-alert"></i>${hl} necesitan ayuda</span></p><p><span class="tag"><i data-lucide="clock"></i>${nr} sin reportar</span></p></div></div>`:''}
+ <div><p><span class="tag ok"><i data-lucide="circle-check"></i>${ok} a salvo</span></p><p><span class="tag red"><i data-lucide="circle-alert"></i>${hl} necesitan ayuda</span></p>${at2?`<p><span class="tag warn"><i data-lucide="circle-check-big"></i>${at2} ayuda atendida</span></p>`:''}<p><span class="tag"><i data-lucide="clock"></i>${nr} sin reportar</span></p></div></div>`:''}
  <div class="sep" style="margin-top:12px"><h3 class="sh" style="font-size:17px;margin-bottom:0"><span class="ib"><i data-lucide="map-pin"></i></span>Mi reporte</h3>
  <label class="f" for="mLoc">¿Dónde está?</label><select id="mLoc">${LOCS.map(l=>`<option ${me&&me.loc===l?'selected':''}>${l}</option>`).join('')}</select>
  <input type="text" id="mLd" placeholder="Detalle (opcional): ej. escalera norte, baño del piso 2" value="${esc(me&&me.locd||'')}" style="margin-top:8px">
  ${me&&me.est&&me.est!=='none'?`<p class="muted" style="margin:8px 0 0">Último reporte: ${me.est==='ok'?'a salvo':'necesita ayuda'} · ${esc(me.loc||'')}${me.locd?' · '+esc(me.locd):''}</p>`:''}
+ <p class="f" style="margin:12px 0 6px">Si necesita ayuda, ¿qué le pasa? <span class="muted" style="font-weight:400">(opcional)</span></p><div class="ay-chips" role="radiogroup" aria-label="Tipo de ayuda">${AYUDAS.map(t=>`<button type="button" class="chip-b" role="radio" aria-checked="${mTipo===t||(!mTipo&&me&&me.est==='help'&&mr&&mr.ayuda_tipo===t)}" data-ay="${esc(t)}">${esc(t)}</button>`).join('')}</div>
  ${med&&!isBrig?`<div class="me one"><button class="btn red" id="mH"><i data-lucide="hand-helping"></i> Necesito ayuda</button></div><p class="muted" style="margin:8px 0 0;font-size:13px">En una emergencia médica solo la brigada puede cerrar el caso.</p>`:`<div class="me"><button class="btn grn" id="mOk"><i data-lucide="circle-check"></i> Estoy a salvo</button><button class="btn red" id="mH"><i data-lucide="hand-helping"></i> Necesito ayuda</button></div>`}</div>
  ${isBrig?`<button class="btn" id="end" style="width:100%;margin-top:10px">Cerrar emergencia</button>`:''}</div>
  ${isBrig?`<div class="card"><h3 class="sh"><span class="ib"><i data-lucide="list-checks"></i></span>Personas</h3><ul class="plist rc">${pres.slice().sort((a,c)=>({help:0,none:1,ok:2}[a.est]-{help:0,none:1,ok:2}[c.est])).map(p=>`<li><div class="av">${esc(ini(p.n))}</div><div class="nm"><b>${esc(p.n)}</b><span class="muted">${p.est!=='none'&&p.loc?'Ubicación: '+esc(p.loc)+(p.locd?' · '+esc(p.locd):''):'Puesto: '+esc(p.piso)}${p.ev&&p.ev!=='Ninguno'?' · apoyo '+esc(p.ev.toLowerCase()):''}</span></div><div class="st"><button class="a-ok" data-id="${esc(p.id)}" data-s="ok" aria-pressed="${p.est==='ok'}" aria-label="Marcar a salvo">✓</button><button class="a-h" data-id="${esc(p.id)}" data-s="help" aria-pressed="${p.est==='help'}" aria-label="Marcar necesita ayuda">!</button></div></li>`).join('')}</ul></div>`:''}`;
- const mk=async s=>{const row={emergencia_id:emer.id,user_id:user.id,estado:s,ubicacion:$('#mLoc').value,detalle:$('#mLd').value.trim(),at:new Date().toISOString()};
+ const mk=async s=>{const row={emergencia_id:emer.id,user_id:user.id,estado:s,ubicacion:$('#mLoc').value,detalle:$('#mLd').value.trim(),at:new Date().toISOString()};if(s==='help')row.ayuda_tipo=mTipo||(REP.get(user.id)||{}).ayuda_tipo||null;
   const {data,error}=await sb.from('reportes').upsert(row).select().single();if(error)return fail(error,/médica/.test(error.message)?'En una emergencia médica solo la brigada puede cerrar el caso.':'No se pudo enviar su reporte. Si es urgente, llame al 911.');
-  REP.set(user.id,data);applyRep();toast(s==='ok'?'Reportó que está a salvo':'La brigada recibió su solicitud de ayuda');$('#mLoc').blur();renderEmer()};
+  REP.set(user.id,data);applyRep();toast(s==='ok'?'Reportó que está a salvo':'La brigada recibió su solicitud de ayuda');$('#mLoc').blur();renderEmer();
+  if(s==='help'&&navigator.geolocation)navigator.geolocation.getCurrentPosition(async pos=>{const {data:d2}=await sb.from('reportes').update({lat:pos.coords.latitude,lng:pos.coords.longitude,gps_at:new Date().toISOString()}).eq('emergencia_id',emer.id).eq('user_id',user.id).select().maybeSingle();if(d2){REP.set(user.id,d2);toast('Se compartió su ubicación GPS con la brigada')}},()=>{},{enableHighAccuracy:true,timeout:12000,maximumAge:60000})};
+ b.querySelectorAll('[data-ay]').forEach(x=>x.onclick=()=>{mTipo=mTipo===x.dataset.ay?null:x.dataset.ay;b.querySelectorAll('[data-ay]').forEach(y=>y.setAttribute('aria-checked',String(y.dataset.ay===mTipo)))});
+ if(isBrig)bindSol(b);
  if($('#mOk'))$('#mOk').onclick=()=>mk('ok');$('#mH').onclick=()=>mk('help');
  if(keep.loc!=null&&$('#mLoc')){$('#mLoc').value=keep.loc;$('#mLd').value=keep.ld||'';if(keep.f&&$('#'+keep.f))$('#'+keep.f).focus()}
  if($('#end'))$('#end').onclick=stop;
@@ -1819,6 +1857,22 @@ html.lq-refract .lq{-webkit-backdrop-filter:blur(3px) url(#lgR) blur(9px) satura
 #dlg .sal-av dl>div{display:grid!important;grid-template-columns:120px minmax(0,1fr)!important}
 #dlg .sal-av dt,#dlg .sal-av dd{margin:0;padding:0}
 .dh-warn h2,.dh-warn div{color:#fff!important;opacity:1!important}
+
+.ay-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px}
+.chip-b{all:unset;box-sizing:border-box;cursor:pointer;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:13.5px;line-height:1.2}
+.chip-b[aria-checked=true]{background:var(--brig-soft);border-color:var(--brig);color:var(--brig);font-weight:600}
+.chip-b:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.sol-card{border-left:4px solid var(--brig)!important}
+.sol-l>li.sol{display:block!important;padding:12px 0}
+.sol-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.sol-h .nm b{white-space:normal!important;overflow:visible!important}.sol-h .nm{flex:1;min-width:0}
+.sol.nueva .sol-h b{color:var(--brig)}
+.sol-dl{margin:8px 0 10px;display:grid}
+.sol-dl>div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;padding:5px 0;font-size:14px}
+.sol-dl dt{color:var(--mut);font-size:13px}.sol-dl dd{margin:0;font-weight:600}
+.sol-a{display:flex;flex-wrap:wrap;gap:8px}.sol-a .btn{width:auto;flex:1 1 auto}
+.sol-cerr summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
+.mi-sol{border-left:4px solid var(--brig)!important}.mi-sol.asig{border-left-color:#d97706!important}.mi-sol.ok{border-left-color:var(--safe)!important}
+@media(max-width:420px){.sol-h .tag{margin-left:50px}.sol-h .nm{flex:1 1 calc(100% - 60px)}.sol-dl>div{grid-template-columns:96px minmax(0,1fr)}.sol-a .btn{flex:1 1 100%}}
 </style>
 
 <script>
