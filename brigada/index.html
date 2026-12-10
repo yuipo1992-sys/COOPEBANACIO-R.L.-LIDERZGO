@@ -54,10 +54,10 @@ button{cursor:pointer}:focus-visible{outline:3px solid #6aa7ff;outline-offset:2p
 </style>
 <section id="login" class="login" aria-label="Ingreso">
   <div class="lg-art"><div class="aur"></div><div class="spot"></div>
-    <div class="lg-brand"><svg width="48" height="48" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#3f9e22"/><circle cx="21" cy="9" r="3.2" fill="#fff"/><path d="M19 13l-5 6 4 2-3 9M19 13l4 6 5 1M18 21l6 3 1 7" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>Brigada de Emergencias</b><span>COOPEBANACIO R.L.</span></div></div>
+    <div class="lg-brand"><img src="logo.png" class="lgo" width="48" height="48" alt="Brigada de Emergencia COOPEBANACIO"><div><b>Brigada de Emergencias</b><span>COOPEBANACIO R.L.</span></div></div>
     <div class="orbit" aria-hidden="true">
       <svg class="beams" viewBox="0 0 240 240"><circle class="ring" cx="120" cy="120" r="62"/><circle class="ring" cx="120" cy="120" r="104"/><path class="bm-b" d="M120 120 l0 -62"/><path class="bm" style="animation-delay:0.0s" d="M120 120 l0 -62"/><path class="bm-b" d="M120 120 l62 0"/><path class="bm" style="animation-delay:0.45s" d="M120 120 l62 0"/><path class="bm-b" d="M120 120 l0 62"/><path class="bm" style="animation-delay:0.9s" d="M120 120 l0 62"/><path class="bm-b" d="M120 120 l-62 0"/><path class="bm" style="animation-delay:1.35s" d="M120 120 l-62 0"/></svg>
-      <div class="core"><svg width="54" height="54" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#16a34a"/><circle cx="21" cy="9" r="3.2" fill="#fff"/><path d="M19 13l-5 6 4 2-3 9M19 13l4 6 5 1M18 21l6 3 1 7" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="core"><img src="logo.png" class="lgo" width="54" height="54" alt="Brigada de Emergencia COOPEBANACIO"></div>
       <span class="node" style="--x:0px;--y:-62px"><i data-lucide="siren"></i></span><span class="node" style="--x:62px;--y:0px"><i data-lucide="heart-pulse"></i></span><span class="node" style="--x:0px;--y:62px"><i data-lucide="flame"></i></span><span class="node" style="--x:-62px;--y:0px"><i data-lucide="map-pin"></i></span>
       <div class="spin"><span class="sat" style="--a:0deg"><span><i data-lucide="users"></i></span></span><span class="sat" style="--a:72deg"><span><i data-lucide="stethoscope"></i></span></span><span class="sat" style="--a:144deg"><span><i data-lucide="phone-call"></i></span></span><span class="sat" style="--a:216deg"><span><i data-lucide="shield-check"></i></span></span><span class="sat" style="--a:288deg"><span><i data-lucide="door-open"></i></span></span></div>
     </div>
@@ -86,7 +86,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid #6aa7ff;outline-offset:2p
 <header class="top">
   <div class="row">
     <div class="sign">
-      <svg width="40" height="40" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#3f9e22"/><circle cx="21" cy="9" r="3.2" fill="#fff"/><path d="M19 13l-5 6 4 2-3 9M19 13l4 6 5 1M18 21l6 3 1 7" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <img src="logo.png" class="lgo" width="40" height="40" alt="Brigada de Emergencia COOPEBANACIO">
       <div><h1>Brigada de Emergencias</h1><small>COOPEBANACIO R.L.</small></div>
     </div>
     <div class="hdr-r">
@@ -129,6 +129,7 @@ textarea{min-height:70px;resize:vertical}
 <!-- MI FICHA -->
 <section class="view on" id="v-ficha">
   <div class="card hero">
+    <button class="btn" id="fBack" type="button" hidden style="align-self:flex-start;margin-bottom:6px"><i data-lucide="arrow-left"></i> Volver a mi carné</button>
     <span class="hero-ic"><i data-lucide="clipboard-list"></i></span>
     <h2>Mi ficha de emergencia</h2>
     <p class="muted">Esta información solo se usa para atender emergencias y evacuaciones. Puede actualizarla o borrarla cuando quiera.</p>
@@ -301,7 +302,7 @@ details.p li{margin-bottom:6px}
 </main>
 
 <style>
-nav.tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:560px;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:6}
+nav.tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:560px;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:6}
 nav.tabs button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;padding:6px 2px;min-height:52px;border-radius:12px;color:var(--mut)}
 nav.tabs button[aria-current=page]{color:var(--navy);background:var(--soft);font-weight:600}
 :root[data-theme=dark] nav.tabs button[aria-current=page]{color:#9cc0ff}
@@ -407,11 +408,11 @@ async function onLogin(){
   const {data:s}=await sb.from('salud').select('*').eq('user_id',user.id).maybeSingle();meSalud=s;
   paintWho();fillForm();
   if(!isBrig){const {data:of}=await sb.from('brigadistas_oficiales').select('verificado').eq('email',user.email.toLowerCase()).maybeSingle();if(of&&!of.verificado)setTimeout(()=>toast('Su acceso de brigadista está pendiente: otro brigadista debe verificarlo en la app'),1500)}
+  go(me._nuevo||!me.consent_general?'ficha':'emer');
   if(window.__brLeave)window.__brLeave();else L.hidden=true;
   toast(isBrig?`Bienvenido(a): ingresó como brigadista`:'Bienvenido(a)');
   await loadAreas();await loadProt();renderProtos();await loadEmer();subscribe();
   if(isBrig){await loadBrig();await loadInc();await loadAvisos()}
-  go(me._nuevo||!me.consent_general?'ficha':'emer');
   paintNotif().then(st=>{if(st==='inactivo'||st==='ios')setTimeout(()=>toast('Active las notificaciones en la pestaña Emergencia'),2800)});
  }catch(err){fail(err,'No se pudo cargar su información: '+(err.message||''))}}
 function onLogout(){clearInterval(pollT);if($('#notifBox'))$('#notifBox').innerHTML='';me=null;meSalud=null;isBrig=false;role='col';P=[];OFICIAL=[];emer=null;REP=new Map();if(chan){sb.removeChannel(chan);chan=null}
@@ -457,9 +458,12 @@ async function paintNotif(){const b=$('#notifBox');if(!b)return;if(!user){b.inne
 
 // ===== Navegación =====
 function go(v){document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
- document.querySelectorAll('nav.tabs button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+ const lista=!!(me&&me.consent_general),fb=document.querySelector('nav.tabs [data-v=ficha]');if(fb)fb.hidden=lista;
+ const cur=(v==='ficha'&&lista)?'carne':v;const fbk=document.getElementById('fBack');if(fbk)fbk.hidden=!lista;
+ document.querySelectorAll('nav.tabs button').forEach(b=>b.dataset.v===cur?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  if(v==='carne')renderCarne();if(v==='brig')renderBrig();if(v==='emer')renderEmer();window.scrollTo(0,0)}
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.v));
+document.getElementById('fBack').onclick=()=>go('carne');
 
 // ===== Mi ficha =====
 const setYN=(k,val)=>{consent[k]=val;document.querySelectorAll(`[data-k=${k}] button`).forEach(x=>x.setAttribute('aria-pressed',val===null?'false':String(x.classList.contains('si')===val)))};
@@ -532,7 +536,7 @@ function renderCarne(){const b=$('#carneBox');
  if(!me||!me.consent_general){b.innerHTML=`<div class="card empty"><span class="hero-ic big"><i data-lucide="contact"></i></span><h2>Aún no tiene carné</h2><p class="muted">Llene y guarde su ficha para generar su carné de emergencia.</p><button class="btn pri" id="gF">Ir a mi ficha</button></div>`;$('#gF').onclick=()=>go('ficha');return}
  const s=me.consent_salud&&meSalud,sangre=s&&s.sangre&&s.sangre!=='No sé'?s.sangre:'No indicado';
  b.innerHTML=`<div class="idc" role="group" aria-label="Carné de emergencia">
-  <div class="idc-top"><svg width="22" height="22" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="9" fill="#16a34a"/><circle cx="21" cy="9" r="3.2" fill="#fff"/><path d="M19 13l-5 6 4 2-3 9M19 13l4 6 5 1M18 21l6 3 1 7" stroke="#fff" stroke-width="2.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><div><b>COOPEBANACIO R.L.</b><span>Brigada de Emergencias</span></div><em>Carné de emergencia</em></div>
+  <div class="idc-top"><img src="logo.png" class="lgo" width="30" height="30" alt="Brigada de Emergencia COOPEBANACIO"><div><b>COOPEBANACIO R.L.</b><span>Brigada de Emergencias</span></div><em>Carné de emergencia</em></div>
   <div class="idc-body">
    <button class="idc-photo" id="phBtn" type="button" aria-label="${me.foto_at?'Cambiar foto':'Subir foto'}"><span id="phImg">${SIL}</span><span class="idc-ph-l"><i data-lucide="camera"></i>${me.foto_at?'Cambiar':'Subir foto'}</span></button>
    <div class="idc-info">
@@ -1196,7 +1200,7 @@ nav.tabs button{font-size:11.5px}
 .bm-b{stroke:rgba(255,255,255,.1);stroke-width:1.5}
 .bm{stroke:#4ade80;stroke-width:2;stroke-linecap:round;stroke-dasharray:14 80;stroke-dashoffset:14;animation:beam 1.8s ease-in infinite}
 @keyframes beam{to{stroke-dashoffset:-66}}
-.core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 0 22px rgba(22,163,74,.55))}
+.core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 0 22px rgba(255,255,255,.35))}
 .node,.sat>span{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(6px);color:#fff}
 .node{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) translate(var(--x),var(--y))}
 .node svg.lucide,.sat svg.lucide{width:18px;height:18px}
@@ -1346,7 +1350,7 @@ input[type=text],input[type=tel],input[type=email],input[type=password],input[ty
 .aur{background:radial-gradient(38% 32% at 20% 25%,rgba(96,165,250,.35),transparent 70%),radial-gradient(34% 30% at 82% 18%,rgba(34,211,238,.22),transparent 70%),radial-gradient(40% 36% at 60% 85%,rgba(74,222,128,.16),transparent 70%)}
 .lg-art::before{background-image:radial-gradient(rgba(219,234,254,.24) 1px,transparent 1.2px)}
 .core svg rect,.lg-brand svg rect{fill:#22c55e}
-.core{filter:drop-shadow(0 0 24px rgba(74,222,128,.5))}
+.core{filter:drop-shadow(0 0 24px rgba(255,255,255,.35))}
 .node,.sat>span{background:rgba(219,234,254,.1);border-color:rgba(219,234,254,.22)}
 .fi{background:rgba(219,234,254,.12)}
 .bm{stroke:#86efac}
@@ -1381,7 +1385,7 @@ input[type=text],input[type=tel],input[type=email],input[type=password],input[ty
 <dialog id="qrDlg" class="qrd" aria-labelledby="qrT">
   <div class="qr-h"><h2 id="qrT">Ingresar a la app</h2><button class="sd-x qx" id="qrX" aria-label="Cerrar"><i data-lucide="x"></i></button></div>
   <p class="muted" style="margin:0 0 14px">Escanee el código con la cámara del celular.</p>
-  <div class="qr-box"><div id="qrC" class="qr-c"></div><span class="qr-logo"><svg width="34" height="34" viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="10" fill="#22c55e"/><circle cx="21" cy="9" r="3.2" fill="#fff"/><path d="M19 13l-5 6 4 2-3 9M19 13l4 6 5 1M18 21l6 3 1 7" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+  <div class="qr-box"><div id="qrC" class="qr-c"></div><span class="qr-logo"><img src="logo.png" class="lgo" width="34" height="34" alt="Brigada de Emergencia COOPEBANACIO"></span></div>
   <p class="qr-url" id="qrU"></p>
   <button class="btn" id="qrCopy" style="width:100%"><i data-lucide="copy"></i> Copiar enlace</button>
   <ol class="qr-steps"><li>Escanee el código o abra el enlace.</li><li>Ingrese con su correo de la cooperativa.</li><li>Los brigadistas entran directo a la vista de brigada.</li></ol>
@@ -1393,11 +1397,12 @@ input[type=text],input[type=tel],input[type=email],input[type=password],input[ty
 .qx{background:var(--soft)!important;color:var(--ink)!important}
 .qr-box{position:relative;background:#fff;border-radius:16px;padding:14px;border:1px solid var(--line);width:min(260px,70vw);margin:0 auto 12px}
 .qr-c svg{display:block;width:100%;height:auto;shape-rendering:crispEdges}
+.lgo{display:block;border-radius:50%;object-fit:contain;flex:none}
 .qr-logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;padding:4px;border-radius:12px;line-height:0}
 .qr-url{font-size:12px;color:var(--mut);word-break:break-all;margin:0 0 12px}
 .qr-steps{text-align:left;font-size:13.5px;color:var(--mut);margin:14px 0 0;padding-left:20px}
 .qr-steps li{margin-bottom:4px}
-.qr-trg{cursor:pointer;border-radius:12px;transition:transform .15s}
+.qr-trg{cursor:pointer;border-radius:50%;transition:transform .15s}
 .qr-trg:hover{transform:scale(1.05)}.core.qr-trg,.core.qr-trg:hover{transform:translate(-50%,-50%)}.core.qr-trg:hover{transform:translate(-50%,-50%) scale(1.06)}.qr-trg:focus-visible{outline:3px solid #6aa7ff;outline-offset:3px}
 </style>
 <script>
@@ -1405,7 +1410,7 @@ input[type=text],input[type=tel],input[type=email],input[type=password],input[ty
  const open=()=>{const u=location.origin;document.getElementById('qrU').textContent=u;const c=document.getElementById('qrC');
   if(!c.firstChild){try{const q=qrcode(0,'M');q.addData(u);q.make();c.innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){c.textContent='No se pudo generar el código.'}}
   if(!d.open)d.showModal()};
- document.querySelectorAll('.sign>svg, .lg-brand>svg, .core').forEach(el=>{el.classList.add('qr-trg');el.setAttribute('role','button');el.setAttribute('tabindex','0');el.setAttribute('aria-label','Mostrar código QR para ingresar a la app');
+ document.querySelectorAll('.sign>.lgo, .lg-brand>.lgo, .core').forEach(el=>{el.classList.add('qr-trg');el.setAttribute('role','button');el.setAttribute('tabindex','0');el.setAttribute('aria-label','Mostrar código QR para ingresar a la app');
   el.addEventListener('click',e=>{e.stopPropagation();open()});el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}})});
  document.getElementById('qrX').onclick=()=>d.close();
  d.addEventListener('click',e=>{if(e.target===d)d.close()});
