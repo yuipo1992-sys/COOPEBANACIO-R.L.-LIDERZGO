@@ -316,6 +316,8 @@ nav.tabs svg{width:22px;height:22px}
   <button data-v="brig"><i data-lucide="shield-plus"></i>Brigada</button>
   <button data-v="emer" class="sosT"><i data-lucide="siren"></i>Emergencia</button>
 </nav>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="lgR" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.011 0.017" numOctaves="2" seed="7" result="n"/><feGaussianBlur in="n" stdDeviation="2.2" result="nb"/><feDisplacementMap in="SourceGraphic" in2="nb" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<div class="amb-l" aria-hidden="true"><i></i><i></i><i></i></div>
 <dialog id="dlg"></dialog>
 <div class="toast" id="toast" role="status"></div>
 </div>
@@ -425,7 +427,7 @@ const VAPID='BHtzruiwR6Rtu1U4JH014vseLFbKt8_SpxLLXdfhUr4wGdFTgZH0Q9CODvFSbOvOwXx
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let swReg=null;
-const APP_VER='2026-12-10d';
+const APP_VER='2026-12-10e';
 async function revisarVersion(){try{const r=await fetch('/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
  if(v&&v!==APP_VER){const f=document.getElementById('fForm');const editando=f&&document.getElementById('v-ficha').classList.contains('on')&&f.contains(document.activeElement);if(!editando)location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revisarVersion()});setInterval(revisarVersion,5*60*1000);revisarVersion();
@@ -465,7 +467,7 @@ function go(v){document.querySelectorAll('.view').forEach(s=>s.classList.toggle(
  const lista=!!(me&&me.consent_general),fb=document.querySelector('nav.tabs [data-v=ficha]');if(fb)fb.hidden=lista;
  const cur=(v==='ficha'&&lista)?'carne':v;const fbk=document.getElementById('fBack');if(fbk)fbk.hidden=!lista;
  document.querySelectorAll('nav.tabs button').forEach(b=>b.dataset.v===cur?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
- if(v==='carne')renderCarne();if(v==='brig')renderBrig();if(v==='emer')renderEmer();window.scrollTo(0,0)}
+ if(v==='carne')renderCarne();if(v==='brig')renderBrig();if(v==='emer')renderEmer();window.scrollTo(0,0);if(window.__afterGo)window.__afterGo(v)}
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 document.getElementById('fBack').onclick=()=>go('carne');
 
@@ -1617,6 +1619,61 @@ a{color:var(--brand)}
 .idc-top{background:linear-gradient(90deg,#10296a,#1a3f94)}
 .idc-foot{background:var(--brig)}
 @media(min-width:1024px){nav.tabs button[aria-current=page]{box-shadow:inset 3px 0 0 var(--brand)}nav.tabs button[data-v=emer][aria-current=page]{box-shadow:inset 3px 0 0 var(--brig)}}
+
+/* ===== Liquid glass + textura + movimiento ===== */
+.amb-l{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.amb-l i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;will-change:transform}
+.amb-l i:nth-child(1){width:46vmax;height:46vmax;left:-12vmax;top:-14vmax;background:light-dark(#9db6ec,#1d3a86);animation:ambA 34s ease-in-out infinite alternate}
+.amb-l i:nth-child(2){width:34vmax;height:34vmax;right:-10vmax;top:18vh;background:light-dark(#f4b8bd,#5a1820);opacity:.4;animation:ambB 40s ease-in-out infinite alternate}
+.amb-l i:nth-child(3){width:40vmax;height:40vmax;left:25vw;bottom:-22vmax;background:light-dark(#b9e3f7,#123b5c);opacity:.45;animation:ambC 46s ease-in-out infinite alternate}
+@keyframes ambA{to{transform:translate(10vw,8vh) scale(1.08)}}
+@keyframes ambB{to{transform:translate(-8vw,12vh) scale(.92)}}
+@keyframes ambC{to{transform:translate(-12vw,-6vh) scale(1.1)}}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:light-dark(.045,.07);mix-blend-mode:overlay;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E")}
+:root{--lq-fill:light-dark(rgba(255,255,255,.42),rgba(22,28,46,.42));--lq-rim:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.22))}
+.lq{isolation:isolate;background:linear-gradient(160deg,light-dark(rgba(255,255,255,.55),rgba(255,255,255,.08)),light-dark(rgba(255,255,255,.18),rgba(255,255,255,.02))),var(--lq-fill)!important;
+ -webkit-backdrop-filter:blur(16px) saturate(1.9) brightness(1.04);backdrop-filter:blur(16px) saturate(1.9) brightness(1.04);
+ border:1px solid light-dark(rgba(255,255,255,.7),rgba(255,255,255,.12))!important;
+ box-shadow:inset 0 1px 1px var(--lq-rim),inset 0 -1px 1px light-dark(rgba(255,255,255,.35),rgba(255,255,255,.06)),inset 0 0 22px light-dark(rgba(255,255,255,.35),rgba(255,255,255,.04)),0 12px 34px -14px light-dark(rgba(16,41,106,.38),rgba(0,0,0,.7))!important}
+.lq::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+ background:radial-gradient(120% 70% at 20% -10%,light-dark(rgba(255,255,255,.75),rgba(255,255,255,.14)),transparent 55%),radial-gradient(80% 60% at 110% 120%,light-dark(rgba(255,255,255,.35),rgba(255,255,255,.05)),transparent 60%)}
+html.lq-refract .lq{-webkit-backdrop-filter:blur(3px) url(#lgR) blur(9px) saturate(1.9) brightness(1.04);backdrop-filter:blur(3px) url(#lgR) blur(9px) saturate(1.9) brightness(1.04)}
+.btn{transition:transform .18s cubic-bezier(.34,1.56,.64,1),filter .15s,background-color .15s}
+.btn:active{transform:scale(.96)}
+.tab-lens{display:none}
+@media(max-width:1023px){
+ nav.tabs{left:12px!important;right:12px!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;width:auto!important;max-width:560px;margin:0 auto;transform:none!important;border-radius:26px!important;padding:6px!important;border-top:1px solid light-dark(rgba(255,255,255,.7),rgba(255,255,255,.12))!important}
+ nav.tabs button{position:relative;z-index:1;background:transparent!important;border-radius:20px}
+ nav.tabs button[aria-current=page]{background:transparent!important}
+ nav.tabs button[aria-current=page]::after{display:none}
+ .tab-lens{display:block;position:absolute;z-index:0;top:6px;bottom:6px;left:6px;width:0;border-radius:20px;pointer-events:none;
+  background:linear-gradient(160deg,light-dark(rgba(255,255,255,.85),rgba(255,255,255,.16)),light-dark(rgba(234,240,251,.55),rgba(143,176,255,.10)));
+  box-shadow:inset 0 1px 1px light-dark(#fff,rgba(255,255,255,.3)),inset 0 -1px 2px light-dark(rgba(26,63,148,.12),rgba(0,0,0,.3)),0 4px 14px -6px rgba(16,41,106,.45);
+  transition:left .5s cubic-bezier(.34,1.45,.64,1),width .5s cubic-bezier(.34,1.45,.64,1),background .3s}
+ .tab-lens.sos{background:linear-gradient(160deg,light-dark(rgba(255,255,255,.85),rgba(255,255,255,.14)),light-dark(rgba(253,236,236,.7),rgba(255,107,114,.14)))}
+ main{padding-bottom:120px!important}
+ .toast{bottom:calc(96px + env(safe-area-inset-bottom))!important}
+}
+.view.on>.card,.view.on>div>.card{transform-origin:50% 0}
 </style>
+
+<script>
+// Liquid glass: refracción SVG solo en navegadores que la soportan (Chrome/Edge/Android); en iPhone queda el vidrio esmerilado.
+(()=>{const ua=navigator.userAgent,chromium=!!(navigator.userAgentData&&navigator.userAgentData.brands&&navigator.userAgentData.brands.some(b=>/Chromium/.test(b.brand)))||(/Chrome\//.test(ua)&&!/Edg\/|OPR\//.test(ua)&&!/iPhone|iPad/.test(ua));
+ if(chromium&&!matchMedia('(prefers-reduced-transparency: reduce)').matches)document.documentElement.classList.add('lq-refract');
+ document.querySelectorAll('.top, nav.tabs, .toast, dialog').forEach(el=>el.classList.add('lq'));
+ const nav=document.querySelector('nav.tabs');if(!nav)return;
+ const lens=document.createElement('span');lens.className='tab-lens';lens.setAttribute('aria-hidden','true');nav.prepend(lens);
+ const place=()=>{const b=nav.querySelector('button[aria-current=page]:not([hidden])');if(!b){lens.style.width='0';return}
+  lens.style.left=b.offsetLeft+'px';lens.style.width=b.offsetWidth+'px';lens.classList.toggle('sos',b.dataset.v==='emer')};
+ const M=window.Motion,RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const prev=window.__afterGo;window.__afterGo=v=>{prev&&prev(v);requestAnimationFrame(place);
+  if(M&&M.animate&&!RM){const cards=[...document.querySelectorAll('.view.on .card, .view.on .stat, .view.on .idc')].slice(0,8);
+   if(cards.length)try{M.animate(cards,{opacity:[0,1],y:[14,0],scale:[.985,1]},{duration:.45,delay:M.stagger?M.stagger(.045):0,ease:[.22,1,.36,1]})}catch(e){}}};
+ addEventListener('resize',place);new MutationObserver(place).observe(nav,{subtree:true,attributes:true,attributeFilter:['aria-current','hidden']});
+ setTimeout(place,300);
+})();
+</script>
 </body>
 </html>
