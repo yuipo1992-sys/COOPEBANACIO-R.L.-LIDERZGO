@@ -429,7 +429,7 @@ const VAPID='BHtzruiwR6Rtu1U4JH014vseLFbKt8_SpxLLXdfhUr4wGdFTgZH0Q9CODvFSbOvOwXx
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let swReg=null;
-const APP_VER='2026-12-10n';
+const APP_VER='2026-12-10o';
 async function revisarVersion(){try{const r=await fetch('/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
  if(v&&v!==APP_VER){const f=document.getElementById('fForm');const editando=f&&document.getElementById('v-ficha').classList.contains('on')&&f.contains(document.activeElement);if(!editando)location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revisarVersion()});setInterval(revisarVersion,5*60*1000);revisarVersion();
@@ -642,6 +642,16 @@ function pedirEliminar(id){const p=P.find(x=>x.id===id),d=$('#dlg');if(!p)return
   const {error}=await sb.rpc('eliminar_registro',{p_user:id});
   if(error){bt.disabled=false;return fail(error,error.message||'No se pudo eliminar')}
   d.close();toast('Registro eliminado');if(p.yo){await sb.auth.signOut();return}await loadBrig();renderBrig()}}
+async function histPersona(id){const box=$('#hist');if(!box)return;
+ const [{data:R},{data:E}]=await Promise.all([sb.from('reportes').select('*').eq('user_id',id),sb.from('emergencias').select('id,tipo,inicio,fin')]);
+ const em=new Map((E||[]).map(e=>[e.id,e]));const at=INC.filter(i=>i.persona_id===id).sort((a,c)=>new Date(c.created_at)-new Date(a.created_at));
+ const ay=(R||[]).filter(r=>r.estado==='help').sort((a,c)=>new Date(c.at)-new Date(a.at));const rep=(R||[]).length;
+ const atL=at.length?`<ul class="hist-l">${at.map(i=>`<li><button class="lnk" data-hi="${+i.id}">${esc(fF(i.fecha))} · ${esc(i.situacion||'Atención')}</button><span class="muted">${i.cerrado_at?'Cerrada':'Abierta'}${i.emergencia_id&&em.get(i.emergencia_id)?' · '+esc(em.get(i.emergencia_id).tipo):''}${(i.revaloraciones||[]).length?' · '+i.revaloraciones.length+' revaloración(es)':''}</span></li>`).join('')}</ul>`:'<p class="muted" style="margin:0">Sin atenciones registradas.</p>';
+ const ayL=ay.length?`<ul class="hist-l">${ay.map(r=>{const e=em.get(r.emergencia_id);return`<li><b>${esc(e?e.tipo:'Emergencia')} · ${esc(fDT(r.at))}</b><span class="muted">${esc(r.ayuda_tipo||'Tipo sin indicar')} · ${esc(r.ubicacion||'')}${r.detalle?' · '+esc(r.detalle):''}</span><span class="muted">${r.resuelto_at?`Atendió: ${esc(r.atiende_nombre||r.resuelto_nombre||'brigada')} · cerrada ${esc(fDT(r.resuelto_at))}${r.resuelto_nota?' · '+esc(r.resuelto_nota):''}`:r.atiende_por?`En atención por ${esc(r.atiende_nombre||'brigadista')}`:'Sin asignar'}</span></li>`}).join('')}</ul>`:'<p class="muted" style="margin:0">Nunca ha pedido ayuda.</p>';
+ box.innerHTML=`<h3 style="font-size:15px">Historial de emergencias</h3>
+ <p class="muted" style="font-size:13px;margin:0 0 8px">Participó en ${rep} pase${rep===1?'':'s'} de lista · ${ay.length} solicitud${ay.length===1?'':'es'} de ayuda · ${at.length} atención${at.length===1?'':'es'}</p>
+ <h4 class="hist-h">Atenciones recibidas</h4>${atL}<h4 class="hist-h">Solicitudes de ayuda</h4>${ayL}`;
+ box.querySelectorAll('[data-hi]').forEach(x=>x.onclick=()=>verInc(+x.dataset.hi))}
 async function ficha(id){const p=P.find(x=>x.id===id),d=$('#dlg');if(!p)return;delete d.dataset.inc;
  let health='<p class="muted">Esta persona no autorizó compartir información de salud.</p>';
  if(p.salud){const {data,error}=await sb.rpc('ver_salud',{p_user:id});if(error)return fail(error);const s=data&&data[0];
@@ -652,8 +662,10 @@ async function ficha(id){const p=P.find(x=>x.id===id),d=$('#dlg');if(!p)return;d
  <dt>Declaró</dt><dd>${esc(p.decl.join(', ')||'—')}</dd><dt>Ficha revisada</dt><dd>${esc(fF(p.rev))}</dd></dl>
  <div class="sep"><h3 style="font-size:15px">Capacitaciones con vencimiento</h3>${p.caps.length?`<ul class="rev">${p.caps.map(c=>`<li>${esc(c.c)}${c.vence?' · vence '+esc(fF(c.vence)):''} <button class="lnk sm" data-dc="${c.id}" style="margin-left:6px">Quitar</button></li>`).join('')}</ul>`:'<p class="muted">Sin registros.</p>'}
  <div class="search" style="margin-top:8px"><select id="cC" aria-label="Curso">${CAP.map(c=>`<option>${c}</option>`).join('')}</select><input type="date" id="cV" aria-label="Fecha de vencimiento"><button class="btn" id="cAdd"><i data-lucide="plus"></i> Agregar</button></div></div>
+ <div class="sep" id="hist"><h3 style="font-size:15px">Historial de emergencias</h3><p class="muted" style="font-size:13px">Cargando…</p></div>
  ${p.salud?'<p class="log">La consulta de salud quedó registrada.</p>':''}<button class="btn pri" id="cl" style="margin-top:10px">Cerrar</button></div>`;
  if(!d.open)d.showModal();$('#cl').onclick=()=>{d.close();loadBrig().then(renderBrig)};
+ histPersona(id);
  if(p.foto_at)fotoUrl(p.id,p.foto_at).then(u=>{if(u&&$('#dPh'))$('#dPh').innerHTML=`<img src="${esc(u)}" alt="">`});
  $('#cAdd').onclick=async()=>{const {error}=await sb.from('capacitaciones').insert({user_id:id,curso:$('#cC').value,vence:$('#cV').value||null});if(error)return fail(error);toast('Capacitación registrada');await loadBrig();ficha(id)};
  d.querySelectorAll('[data-dc]').forEach(x=>x.onclick=async()=>{const {error}=await sb.from('capacitaciones').delete().eq('id',+x.dataset.dc);if(error)return fail(error);await loadBrig();ficha(id)})}
@@ -1873,6 +1885,11 @@ html.lq-refract .lq{-webkit-backdrop-filter:blur(3px) url(#lgR) blur(9px) satura
 .sol-cerr summary{cursor:pointer;color:var(--mut);font-size:14px;margin-top:8px}
 .mi-sol{border-left:4px solid var(--brig)!important}.mi-sol.asig{border-left-color:#d97706!important}.mi-sol.ok{border-left-color:var(--safe)!important}
 @media(max-width:420px){.sol-h .tag{margin-left:50px}.sol-h .nm{flex:1 1 calc(100% - 60px)}.sol-dl>div{grid-template-columns:96px minmax(0,1fr)}.sol-a .btn{flex:1 1 100%}}
+
+.hist-h{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:12px 0 4px}
+.hist-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hist-l li{display:grid;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--soft);font-size:14px}
+.hist-l .lnk{text-align:left;font-weight:600}
 </style>
 
 <script>
