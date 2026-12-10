@@ -429,7 +429,7 @@ const VAPID='BHtzruiwR6Rtu1U4JH014vseLFbKt8_SpxLLXdfhUr4wGdFTgZH0Q9CODvFSbOvOwXx
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let swReg=null;
-const APP_VER='2026-12-10o';
+const APP_VER='2026-12-10p';
 async function revisarVersion(){try{const r=await fetch('/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
  if(v&&v!==APP_VER){const f=document.getElementById('fForm');const editando=f&&document.getElementById('v-ficha').classList.contains('on')&&f.contains(document.activeElement);if(!editando)location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revisarVersion()});setInterval(revisarVersion,5*60*1000);revisarVersion();
@@ -630,7 +630,8 @@ function list(){const t=q.toLowerCase();
 function pedirEliminar(id){const p=P.find(x=>x.id===id),d=$('#dlg');if(!p)return;delete d.dataset.inc;
  d.innerHTML=`<div class="db"><h2 style="font-size:20px;margin:0 0 8px">¿Eliminar este registro?</h2>
  <p><b>${esc(p.n)}</b><br><span class="muted">${esc(p.mail||'')}</span></p>
- <p class="muted">Se borran su cuenta, su ficha, sus datos de salud, su foto, sus capacitaciones y sus reportes de emergencias. <b>No se puede deshacer.</b> Si la persona vuelve a ingresar, tendrá que registrarse y llenar la ficha de nuevo.</p>
+ <p class="muted">Se borran su cuenta, su ficha, sus datos de salud, su foto y sus capacitaciones. <b>No se puede deshacer.</b> Si la persona vuelve a ingresar, tendrá que registrarse y llenar la ficha de nuevo.</p>
+ <p class="muted"><b>Se conserva su historial:</b> sus atenciones y sus reportes y solicitudes de ayuda en emergencias quedan archivados para informes y auditoría.</p>
  ${p.rol==='brigadista'?'<p class="warnbox"><b>Es brigadista:</b> también se quitará de la lista oficial de la brigada y perderá ese acceso.</p>':''}
  ${p.yo?'<p class="warnbox"><b>Es su propio registro:</b> su sesión se cerrará al eliminarlo.</p>':''}
  <p class="log">La eliminación queda anotada en el registro de accesos.</p>
