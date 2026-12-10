@@ -587,11 +587,14 @@ function paintAlert(){const bar=$('#alertbar');clearInterval(tick);
 let rtOk=false,pollT=null;
 const onEmerView=()=>$('#v-emer').classList.contains('on');
 const typing=box=>{const a=document.activeElement;return !!(a&&box&&box.contains(a)&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))};
+let lastSig='',tyOpen=false;
+const sig=()=>JSON.stringify([emer&&emer.id,[...REP.values()].map(r=>[r.user_id,r.estado,r.ubicacion,r.detalle]),AVISOS.map(a=>[a.id,a.atendido]),INC.map(i=>[i.id,!!i.cerrado_at,(i.revaloraciones||[]).length,i.emergencia_id]),Object.values(PROT).map(p=>[p.pasos.length,p.oficial,p.updated_at])]);
+function renderIfChanged(){const k=sig();if(k!==lastSig&&onEmerView())renderEmer()}
 async function refreshEmer(silent){const was=emer&&emer.id;await loadEmer();
  if(!was&&emer){toast('¡Emergencia activa! Siga el protocolo y repórtese');go('emer')}
  else if(was&&!emer){toast('La emergencia fue cerrada');if(onEmerView())renderEmer()}
- else if(onEmerView())renderEmer()}
-async function refreshBrig(){if(!isBrig)return;await Promise.all([loadAvisos(),loadInc()]);if(onEmerView())renderEmer();refreshDlg()}
+ else renderIfChanged()}
+async function refreshBrig(){if(!isBrig)return;await Promise.all([loadAvisos(),loadInc()]);renderIfChanged();refreshDlg()}
 function refreshDlg(){const d=$('#dlg');if(d.open&&d.dataset.inc&&!typing(d))verInc(+d.dataset.inc)}
 function subscribe(){if(chan)sb.removeChannel(chan);
  chan=sb.channel('brigada')
@@ -609,14 +612,14 @@ function subscribe(){if(chan)sb.removeChannel(chan);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user){refreshEmer(true);refreshBrig()}});
 async function loadAvisos(){if(!isBrig)return;const {data}=await sb.from('avisos').select('*').order('created_at',{ascending:false}).limit(30);AVISOS=data||[]}
 
-function renderEmer(){renderInc('auto');setTimeout(()=>window.__brMapUpd&&window.__brMapUpd());const b=$('#emerBox');
+function renderEmer(){lastSig=sig();renderInc('auto');setTimeout(()=>window.__brMapUpd&&window.__brMapUpd());const b=$('#emerBox');
  const keep={loc:$('#mLoc')&&$('#mLoc').value,ld:$('#mLd')&&$('#mLd').value,f:document.activeElement&&document.activeElement.id};
  const av=isBrig?AVISOS.filter(a=>!a.atendido):[];
  const avHTML=av.length?`<div class="card hz"><div class="ih"><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="bell-ring"></i></span>Avisos recibidos</h3><span class="tag red">${av.length}</span></div><ul class="plist">${av.map(a=>`<li><div class="nm"><b>${esc(a.tipo||'Tipo sin indicar')} · ${esc(a.piso||'ubicación sin indicar')}</b><span class="muted">${esc(fDT(a.created_at))}${a.nombre?' · '+esc(a.nombre):''}${a.detalle?' · '+esc(a.detalle):''}</span>${a.lat!=null?`<a class="muted" href="https://www.google.com/maps?q=${+a.lat},${+a.lng}" target="_blank" rel="noopener">Ver ubicación GPS (±${+a.precision_m||'?'} m)</a>`:''}</div><button class="iconbtn" data-at="${+a.id}"><i data-lucide="check"></i>Atendido</button></li>`).join('')}</ul></div>`:'';
  if(!emer){
-  b.innerHTML=avHTML+(isBrig?`<div class="card hz"><h2>Activar emergencia</h2><p class="muted">Avisa a todo el personal que tenga la app abierta y abre el pase de lista.</p><div class="sos"><button class="sosbtn" id="sos">ACTIVAR<br>ALERTA</button></div><div class="types" id="ty" hidden>${TYPES.map(t=>`<button class="btn red" data-t="${t}"><i data-lucide="${PI[t]}"></i>${t}</button>`).join('')}</div></div>`
+  b.innerHTML=avHTML+(isBrig?`<div class="card hz"><h2>Activar emergencia</h2><p class="muted">Avisa a todo el personal que tenga la app abierta y abre el pase de lista.</p><div class="sos"><button class="sosbtn" id="sos">ACTIVAR<br>ALERTA</button></div><div class="types" id="ty" ${tyOpen?'':'hidden'}>${TYPES.map(t=>`<button class="btn red" data-t="${t}"><i data-lucide="${PI[t]}"></i>${t}</button>`).join('')}</div></div>`
   :`<div class="card calm"><span class="hero-ic big ok"><i data-lucide="shield-check"></i></span><h2>Sin emergencias activas</h2><p class="muted">Si la brigada activa una alerta, aparecerá aquí para que se reporte.</p></div>`);
-  if(isBrig){$('#sos').onclick=()=>{$('#ty').hidden=false;$('#ty').scrollIntoView({block:'nearest'})};$('#ty').querySelectorAll('button').forEach(x=>x.onclick=()=>start(x.dataset.t))}
+  if(isBrig){$('#sos').onclick=()=>{tyOpen=true;$('#ty').hidden=false;$('#ty').scrollIntoView({block:'nearest'})};$('#ty').querySelectorAll('button').forEach(x=>x.onclick=()=>start(x.dataset.t))}
   bindAvisos(b);return}
  const pres=P.filter(p=>p.modo!=='Teletrabajo'),ok=pres.filter(p=>p.est==='ok').length,hl=pres.filter(p=>p.est==='help').length,nr=pres.length-ok-hl,N=pres.length||1;
  const C=2*Math.PI*58,seg=(n,o,col)=>`<circle cx="75" cy="75" r="58" fill="none" stroke="${col}" stroke-width="16" stroke-dasharray="${C*n/N} ${C}" stroke-dashoffset="${-C*o/N}" transform="rotate(-90 75 75)"/>`;
@@ -649,7 +652,7 @@ function renderEmer(){renderInc('auto');setTimeout(()=>window.__brMapUpd&&window
  if($('#medNew'))$('#medNew').onclick=()=>{incForm=true;renderInc();const f=$('#incF');if(f){f.scrollIntoView({block:'start'});$('#aSi').value=$('#aSi').value||'Emergencia médica'}};
  bindAvisos(b)}
 function bindAvisos(b){b.querySelectorAll('[data-at]').forEach(x=>x.onclick=async()=>{const {error}=await sb.from('avisos').update({atendido:true}).eq('id',+x.dataset.at);if(error)return fail(error);AVISOS=AVISOS.map(a=>a.id===+x.dataset.at?{...a,atendido:true}:a);renderEmer()})}
-async function start(t){const {data,error}=await sb.from('emergencias').insert({tipo:t,iniciada_por:user.id}).select().single();
+async function start(t){tyOpen=false;const {data,error}=await sb.from('emergencias').insert({tipo:t,iniciada_por:user.id}).select().single();
  if(error)return fail(error,/una_emergencia_activa|duplicate/.test(error.message)?'Ya hay una emergencia activa':'No se pudo activar la alerta');emer=data;REP=new Map();applyRep();paintAlert();toast('Alerta activada para todo el personal');renderEmer()}
 async function stop(){const {error}=await sb.from('emergencias').update({activa:false,fin:new Date().toISOString()}).eq('id',emer.id);if(error)return fail(error);
  const s=Math.floor((Date.now()-new Date(emer.inicio).getTime())/1000);emer=null;REP=new Map();applyRep();paintAlert();toast(`Emergencia cerrada · duración ${Math.floor(s/60)} min ${s%60} s`);renderEmer()}
@@ -692,16 +695,16 @@ async function verInc(id){const i=INC.find(x=>x.id===id),d=$('#dlg');if(!i)retur
  <dl class="inc">${row('Lugar',(i.piso||'')+(i.sitio?', '+i.sitio:''))}${row('Cédula',i.cedula)}${row('Situación',i.situacion)}${row('Valoración',i.valoracion)}${row('Acciones realizadas',i.acciones)}${row('Traslado',(i.traslado||'')+(i.traslado_detalle?' — '+i.traslado_detalle:''))}${row('Observaciones',i.observaciones)}</dl>
 
  <div class="sep"><h3 style="font-size:17px">Signos vitales</h3>${sv.length?`<div class="scroll"><table class="svt"><thead><tr><th>Hora</th><th>FC<small>lpm</small></th><th>PA<small>mmHg</small></th><th>FR<small>rpm</small></th><th>T°<small>°C</small></th><th>SpO₂<small>%</small></th><th>AVDI</th><th>Glucemia<small>mg/dL</small></th><th>Nota</th></tr></thead><tbody>${sv.map(v=>`<tr><td>${esc(fDT(v.registrado_at))}</td><td>${v.fc??'—'}</td><td>${v.pa_sis!=null||v.pa_dia!=null?(v.pa_sis??'—')+'/'+(v.pa_dia??'—'):'—'}</td><td>${v.fr??'—'}</td><td>${v.temp??'—'}</td><td>${v.spo2??'—'}</td><td>${esc(v.avdi||'—')}</td><td>${v.glucemia??'—'}</td><td>${esc(v.nota||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Sin registros.</p>'}
- ${i.cerrado_at?'':`<div class="svf">
-  <label>Frecuencia cardíaca<span>lpm</span><input type="number" id="vFc" inputmode="numeric" min="0" max="300"></label>
-  <label>Presión arterial<span>mmHg</span><div class="pa"><input type="number" id="vPs" inputmode="numeric" min="0" max="300" placeholder="Sist."><b>/</b><input type="number" id="vPd" inputmode="numeric" min="0" max="200" placeholder="Diast."></div></label>
-  <label>Frecuencia respiratoria<span>rpm</span><input type="number" id="vFr" inputmode="numeric" min="0" max="80"></label>
-  <label>Temperatura<span>°C</span><input type="number" id="vT" inputmode="decimal" step="0.1" min="25" max="45"></label>
-  <label>Saturación de oxígeno<span>SpO₂ %</span><input type="number" id="vSp" inputmode="numeric" min="0" max="100"></label>
-  <label>Nivel de conciencia<span>AVDI</span><select id="vAv"><option value="">—</option><option value="A">A · Alerta</option><option value="V">V · Responde a la voz</option><option value="D">D · Responde al dolor</option><option value="I">I · Inconsciente</option></select></label>
-  <label>Glucemia<span>mg/dL</span><input type="number" id="vGl" inputmode="numeric" min="0" max="1000"></label>
-  <label>Nota<span>&nbsp;</span><input type="text" id="vNo" placeholder="Opcional"></label>
- </div><button class="btn" id="vAdd" style="width:100%;margin-top:10px"><i data-lucide="activity"></i> Registrar signos vitales</button>`}</div>
+ ${i.cerrado_at?'':`<table class="svin"><thead><tr><th scope="col">Signo</th><th scope="col">Valor</th></tr></thead><tbody>
+  <tr><th scope="row"><label for="vFc">Frecuencia cardíaca (pulso)</label><small>lpm</small></th><td><input type="number" id="vFc" inputmode="numeric" min="0" max="300" placeholder="Número"></td></tr>
+  <tr><th scope="row"><label for="vPs">Presión arterial</label><small>mmHg</small></th><td><div class="pa"><input type="number" id="vPs" inputmode="numeric" min="0" max="300" placeholder="Sist." aria-label="Presión sistólica"><b>/</b><input type="number" id="vPd" inputmode="numeric" min="0" max="200" placeholder="Diast." aria-label="Presión diastólica"></div></td></tr>
+  <tr><th scope="row"><label for="vFr">Frecuencia respiratoria</label><small>respiraciones por minuto</small></th><td><input type="number" id="vFr" inputmode="numeric" min="0" max="80" placeholder="Número"></td></tr>
+  <tr><th scope="row"><label for="vT">Temperatura corporal</label><small>°C</small></th><td><input type="number" id="vT" inputmode="decimal" step="0.1" min="25" max="45" placeholder="Número"></td></tr>
+  <tr><th scope="row"><label for="vSp">Saturación de oxígeno (SpO₂)</label><small>%</small></th><td><input type="number" id="vSp" inputmode="numeric" min="0" max="100" placeholder="Número"></td></tr>
+  <tr><th scope="row"><label for="vAv">Nivel de conciencia (AVDI)</label><small>A alerta · V voz · D dolor · I inconsciente</small></th><td><select id="vAv"><option value="">Letra</option><option value="A">A</option><option value="V">V</option><option value="D">D</option><option value="I">I</option></select></td></tr>
+  <tr><th scope="row"><label for="vGl">Glucemia</label><small>mg/dL</small></th><td><input type="number" id="vGl" inputmode="numeric" min="0" max="1000" placeholder="Número"></td></tr>
+  <tr><th scope="row"><label for="vNo">Nota</label><small>opcional</small></th><td><input type="text" id="vNo" placeholder="Texto"></td></tr>
+ </tbody></table><button class="btn" id="vAdd" style="width:100%;margin-top:10px"><i data-lucide="activity"></i> Registrar signos vitales</button>`}</div>
  <div class="sep"><h3 style="font-size:17px">Revaloraciones</h3>${rv.length?`<ul class="rev">${rv.map(r=>`<li><b>${fF(r.fecha)}</b> — ${esc(r.observacion)}</li>`).join('')}</ul>`:'<p class="muted">Sin revaloraciones.</p>'}</div>
  ${i.cerrado_at?`<div class="closed">Incidente cerrado el ${esc(fDT(i.cerrado_at))}</div>`:`
  <label class="f" for="rFe">Revalorar · fecha</label><input type="date" id="rFe" value="${hoy()}">
@@ -1436,6 +1439,19 @@ input[type=text],input[type=tel],input[type=email],input[type=password],input[ty
 .svf label span{font-weight:400;color:var(--mut);font-size:12px;margin-top:-4px}
 .svf .pa{display:grid;grid-template-columns:1fr auto 1fr;gap:4px;align-items:center}
 @media(min-width:700px){.svf{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+<style>
+.svin{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+.svin thead th{text-align:left;font-size:12.5px;color:var(--mut);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+.svin tbody th{text-align:left;font-weight:500;padding:8px;border-bottom:1px solid var(--line);vertical-align:middle;width:55%}
+.svin tbody th label{display:block}
+.svin tbody th small{display:block;color:var(--mut);font-weight:400;font-size:12px}
+.svin td{padding:6px 8px;border-bottom:1px solid var(--line)}
+.svin td input,.svin td select{width:100%;height:42px;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:light-dark(rgba(255,255,255,.75),rgba(0,0,0,.25));color:inherit}
+.svin td input:focus,.svin td select:focus{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px light-dark(rgba(161,161,170,.35),rgba(82,82,91,.5))}
+.svin td input::-webkit-inner-spin-button,.svin td input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.svin td input[type=number]{-moz-appearance:textfield;appearance:textfield}.svin .pa input{padding:8px 6px}
+.svin .pa{display:grid;grid-template-columns:1fr auto 1fr;gap:4px;align-items:center}
+@media(max-width:420px){.svin tbody th{width:48%}}
 </style>
 </body>
 </html>
