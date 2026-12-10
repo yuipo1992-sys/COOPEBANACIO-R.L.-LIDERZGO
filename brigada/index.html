@@ -415,6 +415,8 @@ async function onLogin(){
   toast(isBrig?`Bienvenido(a): ingresó como brigadista`:'Bienvenido(a)');
   await loadAreas();await loadProt();renderProtos();await loadEmer();subscribe();
   if(isBrig){await loadBrig();await loadInc();await loadAvisos()}
+  if(onEmerView())renderEmer();else if($('#v-carne').classList.contains('on'))renderCarne();
+  if(emer&&!(emer.iniciada_por&&emer.iniciada_por===user.id)){if(!onEmerView())go('emer');if(window.alarmaEmergencia)window.alarmaEmergencia(emer)}
   paintNotif().then(st=>{if(st==='inactivo'||st==='ios')setTimeout(()=>toast('Active las notificaciones en la pestaña Emergencia'),2800)});
  }catch(err){fail(err,'No se pudo cargar su información: '+(err.message||''))}}
 function onLogout(){clearInterval(pollT);if($('#notifBox'))$('#notifBox').innerHTML='';me=null;meSalud=null;isBrig=false;role='col';P=[];OFICIAL=[];emer=null;REP=new Map();if(chan){sb.removeChannel(chan);chan=null}
@@ -427,7 +429,7 @@ const VAPID='BHtzruiwR6Rtu1U4JH014vseLFbKt8_SpxLLXdfhUr4wGdFTgZH0Q9CODvFSbOvOwXx
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let swReg=null;
-const APP_VER='2026-12-10k';
+const APP_VER='2026-12-10l';
 async function revisarVersion(){try{const r=await fetch('/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
  if(v&&v!==APP_VER){const f=document.getElementById('fForm');const editando=f&&document.getElementById('v-ficha').classList.contains('on')&&f.contains(document.activeElement);if(!editando)location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revisarVersion()});setInterval(revisarVersion,5*60*1000);revisarVersion();
@@ -463,8 +465,8 @@ async function paintNotif(){const b=$('#notifBox');if(!b)return;if(!user){b.inne
  return st}
 
 // ===== Navegación =====
-function go(v){document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
- const lista=!!(me&&me.consent_general),fb=document.querySelector('nav.tabs [data-v=ficha]');if(fb)fb.hidden=lista;
+function go(v){if(v==='brig'&&!isBrig)v='emer';document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+ const lista=!!(me&&me.consent_general),fb=document.querySelector('nav.tabs [data-v=ficha]');if(fb)fb.hidden=lista;const bb=document.querySelector('nav.tabs [data-v=brig]');if(bb)bb.hidden=!isBrig;
  const cur=(v==='ficha'&&lista)?'carne':v;const fbk=document.getElementById('fBack');if(fbk)fbk.hidden=!lista;
  document.querySelectorAll('nav.tabs button').forEach(b=>b.dataset.v===cur?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  if(v==='carne')renderCarne();if(v==='brig')renderBrig();if(v==='emer')renderEmer();window.scrollTo(0,0);if(window.__afterGo)window.__afterGo(v)}
@@ -664,7 +666,7 @@ async function loadEmer(){const {data,error}=await sb.from('emergencias').select
 function applyRep(){const mine=user&&REP.get(user.id);
  P.forEach(p=>{const r=REP.get(p.id);p.est=r?r.estado:'none';p.loc=r?r.ubicacion||'':'';p.locd=r?r.detalle||'':''});
  if(me){me.est=mine?mine.estado:'none';me.loc=mine?mine.ubicacion:'';me.locd=mine?mine.detalle:''}}
-function paintAlert(){const bar=$('#alertbar');clearInterval(tick);
+function paintAlert(){const bar=$('#alertbar');clearInterval(tick);document.body.classList.toggle('emer-on',!!emer);
  if(!emer){bar.classList.remove('on');$('#alertTime').textContent='00:00';return}
  bar.classList.add('on');$('#alertTxt').textContent=emer.tipo+' · emergencia activa';
  const t0=new Date(emer.inicio).getTime(),f=()=>{const s=Math.max(0,Math.floor((Date.now()-t0)/1000));$('#alertTime').textContent=pad(Math.floor(s/60))+':'+pad(s%60)};f();tick=setInterval(f,1000)}
@@ -1766,6 +1768,15 @@ html.lq-refract .lq{-webkit-backdrop-filter:blur(3px) url(#lgR) blur(9px) satura
 .idc-foot{background:#b8202b!important}
 
 .dir li>span:last-child,.dir li>a:last-child{white-space:nowrap;flex:none}
+
+@media(max-width:1023px){
+ body.emer-on #v-emer{display:flex;flex-direction:column}
+ body.emer-on #v-emer>*{order:3}
+ body.emer-on #v-emer>#emerBox{order:1}
+ body.emer-on #v-emer>#notifBox{order:2}
+}
+.me .btn{white-space:nowrap}
+@media(max-width:420px){.me .btn{font-size:14.5px;padding-left:8px;padding-right:8px;gap:6px}}
 </style>
 
 <script>
