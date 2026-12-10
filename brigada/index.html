@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#16a34a">
+<meta name="theme-color" content="#1a3f94">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" href="/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -425,7 +425,7 @@ const VAPID='BHtzruiwR6Rtu1U4JH014vseLFbKt8_SpxLLXdfhUr4wGdFTgZH0Q9CODvFSbOvOwXx
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let swReg=null;
-const APP_VER='2026-12-10c';
+const APP_VER='2026-12-10d';
 async function revisarVersion(){try{const r=await fetch('/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
  if(v&&v!==APP_VER){const f=document.getElementById('fForm');const editando=f&&document.getElementById('v-ficha').classList.contains('on')&&f.contains(document.activeElement);if(!editando)location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revisarVersion()});setInterval(revisarVersion,5*60*1000);revisarVersion();
@@ -1583,6 +1583,40 @@ input[type=text],input[type=tel],input[type=email],input[type=password],input[ty
 .dh-ph{display:flex;align-items:center;gap:14px}
 .dh-foto{width:56px;height:74px;border-radius:8px;overflow:hidden;flex:none;background:#e8ecf2}
 .dh-foto svg,.dh-foto img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* ===== Paleta institucional: azul COOPEBANACIO + rojo Brigada ===== */
+:root{
+ --brand:light-dark(#1a3f94,#8fb0ff);--brand-ink:light-dark(#10296a,#c9d8ff);--brand-soft:light-dark(#eaf0fb,#17244a);
+ --brig:light-dark(#b8202b,#ff6b72);--brig-soft:light-dark(#fdecec,#3a1418);
+ --safe:light-dark(#15803d,#4ade80);
+ --bg:light-dark(#f4f6fb,#0a0f1c);--card:light-dark(#ffffff,#111a2e);--soft:light-dark(#f0f3f9,#18233d);
+ --line:light-dark(#e2e7f0,#24304b);--ink:light-dark(#0f1a33,#e9eef8);--mut:light-dark(#5d6a84,#94a2bd);
+ --amb:radial-gradient(40% 30% at 8% 6%,light-dark(rgba(26,63,148,.12),rgba(26,63,148,.28)),transparent 70%),
+  radial-gradient(36% 30% at 96% 22%,light-dark(rgba(184,32,43,.07),rgba(184,32,43,.16)),transparent 70%),
+  radial-gradient(50% 36% at 50% 100%,light-dark(rgba(26,63,148,.07),rgba(26,63,148,.14)),transparent 70%);
+}
+.top{border-top:3px solid var(--brig)}
+.top b,.top h1{color:var(--brand-ink)}
+.btn.pri{background:var(--brand)!important;border-color:var(--brand)!important;color:light-dark(#fff,#0a0f1c)!important;box-shadow:0 8px 18px -12px rgba(26,63,148,.9)}
+.btn.pri:hover{filter:brightness(1.08)}
+.btn.red{background:var(--brig)!important;border-color:var(--brig)!important}
+.btn.grn{background:var(--safe)!important;border-color:var(--safe)!important}
+.btn:not(.pri):not(.red):not(.grn):hover{border-color:light-dark(#c3cfe6,#34446a);background:var(--brand-soft)}
+nav.tabs button[aria-current=page]{color:var(--brand)!important;background:var(--brand-soft)!important;font-weight:600}
+nav.tabs button[aria-current=page] svg.lucide{color:var(--brand)}
+nav.tabs button[data-v=emer]{color:var(--brig)}
+nav.tabs button[data-v=emer][aria-current=page]{color:var(--brig)!important;background:var(--brig-soft)!important}
+nav.tabs button[data-v=emer][aria-current=page] svg.lucide{color:var(--brig)}
+.ib{color:var(--brand)!important}
+h3.sh{color:var(--ink)}
+#whoB .tag.ok{background:var(--brand-soft)!important;color:var(--brand)!important;border-color:light-dark(#c9d6f2,#2c3d6b)!important}
+.tag.ok{color:var(--safe)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand)!important;box-shadow:0 0 0 3px light-dark(rgba(26,63,148,.15),rgba(143,176,255,.2))!important}
+input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
+a{color:var(--brand)}
+.idc-top{background:linear-gradient(90deg,#10296a,#1a3f94)}
+.idc-foot{background:var(--brig)}
+@media(min-width:1024px){nav.tabs button[aria-current=page]{box-shadow:inset 3px 0 0 var(--brand)}nav.tabs button[data-v=emer][aria-current=page]{box-shadow:inset 3px 0 0 var(--brig)}}
 </style>
 </body>
 </html>
