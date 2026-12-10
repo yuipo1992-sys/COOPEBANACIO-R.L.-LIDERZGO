@@ -425,7 +425,7 @@ const VAPID='BHtzruiwR6Rtu1U4JH014vseLFbKt8_SpxLLXdfhUr4wGdFTgZH0Q9CODvFSbOvOwXx
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let swReg=null;
-const APP_VER='2026-12-10b';
+const APP_VER='2026-12-10c';
 async function revisarVersion(){try{const r=await fetch('/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
  if(v&&v!==APP_VER){const f=document.getElementById('fForm');const editando=f&&document.getElementById('v-ficha').classList.contains('on')&&f.contains(document.activeElement);if(!editando)location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revisarVersion()});setInterval(revisarVersion,5*60*1000);revisarVersion();
@@ -539,7 +539,7 @@ async function quitarFoto(){const {error}=await sb.storage.from('fotos').remove(
 function renderCarne(){const b=$('#carneBox');
  if(!me||!me.consent_general){b.innerHTML=`<div class="card empty"><span class="hero-ic big"><i data-lucide="contact"></i></span><h2>Aún no tiene carné</h2><p class="muted">Llene y guarde su ficha para generar su carné de emergencia.</p><button class="btn pri" id="gF">Ir a mi ficha</button></div>`;$('#gF').onclick=()=>go('ficha');return}
  const s=me.consent_salud&&meSalud,sangre=s&&s.sangre&&s.sangre!=='No sé'?s.sangre:'No indicado';
- b.innerHTML=`<div class="idc" role="group" aria-label="Carné de emergencia">
+ b.innerHTML=`<div class="cr-grid"><div class="cr-l"><div class="idc" role="group" aria-label="Carné de emergencia">
   <div class="idc-top"><img src="logo.png" class="lgo" width="30" height="30" alt="Brigada de Emergencia COOPEBANACIO"><div><b>COOPEBANACIO R.L.</b><span>Brigada de Emergencias</span></div><em>Carné de emergencia</em></div>
   <div class="idc-body">
    <button class="idc-photo" id="phBtn" type="button" aria-label="${me.foto_at?'Cambiar foto':'Subir foto'}"><span id="phImg">${SIL}</span><span class="idc-ph-l"><i data-lucide="camera"></i>${me.foto_at?'Cambiar':'Subir foto'}</span></button>
@@ -554,12 +554,19 @@ function renderCarne(){const b=$('#carneBox');
   <div class="idc-foot"><span>En caso de emergencia: 911</span><span>${me.apoyo_evacuar&&me.apoyo_evacuar!=='Ninguno'?'Requiere apoyo para evacuar: '+esc(me.apoyo_evacuar.toLowerCase()):''}</span></div>
  </div>
  <input type="file" id="phIn" accept="image/*" hidden>
- <div class="idc-act"><button class="btn" id="phUp"><i data-lucide="camera"></i> ${me.foto_at?'Cambiar foto':'Subir foto'}</button>${me.foto_at?'<button class="btn" id="phDel"><i data-lucide="x"></i> Quitar foto</button>':''}</div>
- <div class="card"><h3 class="sh"><span class="ib"><i data-lucide="heart-pulse"></i></span>Mis datos de salud</h3>${s?`<p>${(s.condiciones||[]).length?esc(s.condiciones.map(c=>c==='Otra'&&s.condicion_otra?'Otra: '+s.condicion_otra:c).join(', ')):'Sin condiciones indicadas'}${s.medicamentos?' · Medicamentos: '+esc(s.medicamentos):''}${me.apoyo_evacuar&&me.apoyo_evacuar!=='Ninguno'?' · Apoyo para evacuar: '+esc(me.apoyo_evacuar):''}</p>`:'<p class="muted">No autorizó compartir información de salud.</p>'}
- <p class="muted" style="font-size:13px">Última revisión: ${fF(me.revisado_at)}</p>
- <div class="grid2"><button class="btn" id="eF"><i data-lucide="pencil"></i> Actualizar ficha</button><button class="btn" id="dF"><i data-lucide="trash-2"></i> Borrar mis datos</button></div><div id="dWrap"></div></div>`;
+ ${me.foto_at?'<div class="idc-act"><button class="btn sm" id="phUp"><i data-lucide="camera"></i> Cambiar foto</button><button class="btn sm" id="phDel"><i data-lucide="x"></i> Quitar foto</button></div>':'<p class="idc-tip">Toque la silueta para agregar su foto.</p>'}</div>
+ <div class="card cr-r"><h3 class="sh"><span class="ib"><i data-lucide="heart-pulse"></i></span>Mi información de emergencia</h3>
+ ${s?`<dl class="cr-dl">
+  <div><dt>Tipo de sangre</dt><dd>${esc(sangre)}</dd></div>
+  <div><dt>Alergias</dt><dd>${esc(alTxt(s))}</dd></div>
+  <div><dt>Condiciones</dt><dd>${(s.condiciones||[]).length?esc(s.condiciones.map(c=>c==='Otra'&&s.condicion_otra?'Otra: '+s.condicion_otra:c).join(', ')):'Sin condiciones indicadas'}</dd></div>
+  <div><dt>Medicamentos</dt><dd>${esc(s.medicamentos||'Ninguno')}</dd></div>
+  <div><dt>Apoyo para evacuar</dt><dd>${esc(me.apoyo_evacuar||'Ninguno')}</dd></div>
+ </dl>`:'<p class="muted">No autorizó compartir información de salud.</p>'}
+ <p class="muted cr-rev">Última revisión: ${fF(me.revisado_at)}</p>
+ <div class="grid2"><button class="btn" id="eF"><i data-lucide="pencil"></i> Actualizar ficha</button><button class="btn" id="dF"><i data-lucide="trash-2"></i> Borrar mis datos</button></div><div id="dWrap"></div></div></div>`;
  $('#eF').onclick=()=>go('ficha');
- const pick=()=>$('#phIn').click();$('#phBtn').onclick=pick;$('#phUp').onclick=pick;$('#phIn').onchange=e=>subirFoto(e.target.files[0]);if($('#phDel'))$('#phDel').onclick=quitarFoto;
+ const pick=()=>$('#phIn').click();$('#phBtn').onclick=pick;if($('#phUp'))$('#phUp').onclick=pick;$('#phIn').onchange=e=>subirFoto(e.target.files[0]);if($('#phDel'))$('#phDel').onclick=quitarFoto;
  if(me.foto_at)fotoUrl(user.id,me.foto_at).then(u=>{if(u&&$('#phImg'))$('#phImg').innerHTML=`<img src="${esc(u)}" alt="Foto de ${esc(me.nombre)}">`});
  $('#dF').onclick=()=>{$('#dWrap').innerHTML=`<p style="margin:12px 0 6px;font-weight:600">¿Borrar su ficha, salud y reportes? No se puede deshacer.</p><div class="grid2"><button class="btn red" id="dSi">Sí, borrar</button><button class="btn" id="dNo">Cancelar</button></div>`;
   $('#dNo').onclick=renderCarne;
@@ -1555,6 +1562,23 @@ input[type=text],input[type=tel],input[type=email],input[type=password],input[ty
 .idc-foot{display:flex;justify-content:space-between;gap:8px;padding:6px 14px;font-size:10.5px;font-weight:600;color:#fff;background:#16a34a}
 .idc-act{display:flex;gap:8px;justify-content:center;margin:12px 0 14px;flex-wrap:wrap}
 .idc-act .btn{width:auto}
+.cr-grid{display:grid;gap:14px}
+.cr-l{min-width:0}
+.idc-tip{text-align:center;font-size:12.5px;color:var(--mut);margin:10px 0 2px}
+.btn.sm{padding:6px 12px;min-height:36px;font-size:13.5px}
+.cr-dl{margin:4px 0 0;display:grid}
+.cr-dl>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.cr-dl>div:last-child{border-bottom:0}
+.cr-dl dt{font-size:13px;color:var(--mut)}.cr-dl dd{margin:0;font-size:14px;font-weight:600}
+.cr-rev{font-size:12.5px;margin:10px 0 12px}
+@media(max-width:420px){.cr-dl>div{grid-template-columns:120px minmax(0,1fr)}}
+@media(min-width:1024px){
+ #carneBox{max-width:1040px}
+ .cr-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:24px;align-items:start}
+ .cr-l .idc{max-width:none}
+ .cr-r{margin:0}
+}
+
 @media(max-width:500px){.idc{aspect-ratio:auto}.idc-body{padding-bottom:12px}.idc dd{-webkit-line-clamp:3}}
 .dh-ph{display:flex;align-items:center;gap:14px}
 .dh-foto{width:56px;height:74px;border-radius:8px;overflow:hidden;flex:none;background:#e8ecf2}
