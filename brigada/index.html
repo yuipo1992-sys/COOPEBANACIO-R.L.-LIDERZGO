@@ -429,7 +429,7 @@ const VAPID='BHtzruiwR6Rtu1U4JH014vseLFbKt8_SpxLLXdfhUr4wGdFTgZH0Q9CODvFSbOvOwXx
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let swReg=null;
-const APP_VER='2026-12-10p';
+const APP_VER='2026-12-11a';
 async function revisarVersion(){try{const r=await fetch('/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
  if(v&&v!==APP_VER){const f=document.getElementById('fForm');const editando=f&&document.getElementById('v-ficha').classList.contains('on')&&f.contains(document.activeElement);if(!editando)location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revisarVersion()});setInterval(revisarVersion,5*60*1000);revisarVersion();
@@ -704,6 +704,7 @@ function subscribe(){if(chan)sb.removeChannel(chan);
   .on('postgres_changes',{event:'*',schema:'public',table:'revaloraciones'},()=>refreshBrig())
   .on('postgres_changes',{event:'*',schema:'public',table:'signos_vitales'},()=>refreshDlg())
   .on('postgres_changes',{event:'*',schema:'public',table:'protocolos'},()=>loadProt().then(()=>{renderProtos();if(onEmerView())renderEmer()}))
+  .on('postgres_changes',{event:'*',schema:'public',table:'protocolos_brigada'},()=>loadProt().then(()=>{renderProtos();if(onEmerView())renderEmer()}))
   .subscribe(st=>{rtOk=st==='SUBSCRIBED'});
  // Respaldo: si la conexión en tiempo real se corta, la app igual se actualiza sola
  clearInterval(pollT);pollT=setInterval(()=>{if(!user||document.hidden)return;const fast=!!emer||onEmerView();
@@ -758,8 +759,8 @@ function renderEmer(){lastSig=sig();renderInc('auto');setTimeout(()=>window.__br
  const med=emer.tipo==='Emergencia médica',pr=PROT[emer.tipo];
  const atE=INC.filter(i=>i.emergencia_id===emer.id);
  const medBrig=isBrig?`<div class="sep" style="margin-top:12px"><h3 class="sh" style="font-size:16px;margin-bottom:6px"><span class="ib"><i data-lucide="stethoscope"></i></span>Atención y signos vitales</h3>${atE.length?`<ul class="plist">${atE.map(i=>`<li><div class="nm"><b>${esc(i.persona_nombre)}</b><span class="muted">${esc(i.situacion)}</span></div><button class="btn grn" data-sv="${+i.id}" style="width:auto"><i data-lucide="activity"></i> Signos vitales</button></li>`).join('')}</ul>`:'<p class="muted" style="margin:0 0 8px">Registre a la persona atendida para anotar sus signos vitales.</p>'}<button class="btn pri" id="medNew" style="width:100%;margin-top:8px"><i data-lucide="plus"></i> Registrar persona atendida</button></div>`:'';
- const protHTML=med?`<div class="card prot med"><h3 class="sh"><span class="ib"><i data-lucide="heart-pulse"></i></span>Emergencia médica en curso</h3><p style="margin:0">La brigada está atendiendo la situación. Si usted necesita ayuda, use el botón «Necesito ayuda». Solo la brigada puede cerrar el caso.</p>${medBrig}</div>`
-  :`<div class="card prot"><div class="ih"><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="${PI[emer.tipo]||'siren'}"></i></span>Qué hacer ahora · ${esc(emer.tipo)}</h3>${pr&&!pr.oficial?'<span class="tag warn">Borrador</span>':''}</div>${pr&&pr.pasos.length?`<ol class="prot-ol">${pr.pasos.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:'<p class="muted">Siga las indicaciones de la brigada.</p>'}</div>`;
+ const protHTML=med?`<div class="card prot med"><h3 class="sh"><span class="ib"><i data-lucide="heart-pulse"></i></span>Emergencia médica en curso</h3><p style="margin:0">La brigada está atendiendo la situación. Si usted necesita ayuda, use el botón «Necesito ayuda». Solo la brigada puede cerrar el caso.</p>${protSecs(pr).length?`<details class="prot-mas" ${isBrig?'':'open'}><summary>${esc(pr.titulo||'Qué hacer')}</summary>${pr.resumen?`<p>${esc(pr.resumen)}</p>`:''}<div class="prot-doc">${secHTML(protSecs(pr))}</div></details>`:''}${isBrig&&PROTB[emer.tipo]?`<button class="btn" data-pb="${esc(emer.tipo)}" style="margin-top:10px;width:100%"><i data-lucide="book-open"></i> Protocolo de la brigada</button>`:''}${medBrig}</div>`
+  :`<div class="card prot"><div class="ih"><h3 class="sh" style="margin:0"><span class="ib"><i data-lucide="${PI[emer.tipo]||'siren'}"></i></span>Qué hacer ahora · ${esc(emer.tipo)}</h3>${pr&&!pr.oficial?'<span class="tag warn">Borrador</span>':''}</div>${protSecs(pr).length?`<div class="prot-doc">${secHTML(protSecs(pr))}</div>${pr.resumen?`<details class="prot-mas"><summary>${esc(pr.titulo||'Más información')}</summary><p>${esc(pr.resumen)}</p></details>`:''}`:'<p class="muted">Siga las indicaciones de la brigada.</p>'}${isBrig&&PROTB[emer.tipo]?`<button class="btn" data-pb="${esc(emer.tipo)}" style="margin-top:10px;width:100%"><i data-lucide="book-open"></i> Protocolo de la brigada</button>`:''}</div>`;
  const mr=user&&REP.get(user.id),miSol=!isBrig&&mr&&mr.estado==='help'?`<div class="card hz mi-sol ${mr.resuelto_at?'ok':mr.atiende_por?'asig':''}"><h3 class="sh" style="margin:0 0 4px"><span class="ib"><i data-lucide="${mr.resuelto_at?'circle-check-big':mr.atiende_por?'footprints':'hourglass'}"></i></span>${mr.resuelto_at?'Su solicitud de ayuda fue cerrada':mr.atiende_por?esc(mr.atiende_nombre||'Un brigadista')+' va a atenderle':'La brigada recibió su solicitud de ayuda'}</h3><p class="muted" style="margin:0">${mr.resuelto_at?'Si todavía necesita ayuda, vuelva a tocar «Necesito ayuda».':mr.atiende_por?'Quédese donde está si es seguro. Va en camino desde las '+esc(fHora(mr.atiende_at))+'.':'Quédese donde está si es seguro. En cuanto un brigadista la tome, lo verá aquí.'}</p></div>`:'';
  b.innerHTML=avHTML+(isBrig?solHTML():miSol)+protHTML+`<div class="card hz"><h2>${esc(emer.tipo)} · pase de lista</h2><p class="muted">Inicio: ${esc(fDT(emer.inicio))}</p>
  ${isBrig?`<div class="ring"><svg viewBox="0 0 150 150" role="img" aria-label="${ok} a salvo, ${hl} necesitan ayuda, ${nr} sin reportar"><circle cx="75" cy="75" r="58" fill="none" stroke="var(--line)" stroke-width="16"/>${seg(ok,0,'#16a34a')}${seg(hl,ok,'#dc2626')}<text x="75" y="72" text-anchor="middle" font-weight="700" font-size="32" fill="currentColor">${ok}/${pres.length}</text><text x="75" y="94" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">a salvo</text></svg>
@@ -778,6 +779,7 @@ function renderEmer(){lastSig=sig();renderInc('auto');setTimeout(()=>window.__br
   if(s==='help'&&navigator.geolocation)navigator.geolocation.getCurrentPosition(async pos=>{const {data:d2}=await sb.from('reportes').update({lat:pos.coords.latitude,lng:pos.coords.longitude,gps_at:new Date().toISOString()}).eq('emergencia_id',emer.id).eq('user_id',user.id).select().maybeSingle();if(d2){REP.set(user.id,d2);toast('Se compartió su ubicación GPS con la brigada')}},()=>{},{enableHighAccuracy:true,timeout:12000,maximumAge:60000})};
  b.querySelectorAll('[data-ay]').forEach(x=>x.onclick=()=>{mTipo=mTipo===x.dataset.ay?null:x.dataset.ay;b.querySelectorAll('[data-ay]').forEach(y=>y.setAttribute('aria-checked',String(y.dataset.ay===mTipo)))});
  if(isBrig)bindSol(b);
+ b.querySelectorAll('[data-pb]').forEach(x=>x.onclick=()=>verProtBrig(x.dataset.pb));
  if($('#mOk'))$('#mOk').onclick=()=>mk('ok');$('#mH').onclick=()=>mk('help');
  if(keep.loc!=null&&$('#mLoc')){$('#mLoc').value=keep.loc;$('#mLd').value=keep.ld||'';if(keep.f&&$('#'+keep.f))$('#'+keep.f).focus()}
  if($('#end'))$('#end').onclick=stop;
@@ -815,6 +817,12 @@ async function avisoSalud(pid){const box=$('#aSal');if(!box)return;box.innerHTML
  if(h&&h.p.lleno&&h.s){const d=$('#dlg');delete d.dataset.inc;
   d.innerHTML=`<div class="dh ${h.riesgo?'dh-warn':''}"><h2 style="font-size:21px">${h.riesgo?'⚠ Tenga cuidado':'Antecedentes de salud'}</h2><div style="opacity:.9">${esc(h.p.n)} · ${esc(h.p.area||'')} · ${esc(h.p.piso||'')}</div></div><div class="db">${saludHTML(h)}<button class="btn pri" id="salOk" style="margin-top:12px;width:100%">Entendido, continuar con la atención</button></div>`;
   if(!d.open)d.showModal();try{lucide.createIcons()}catch(e){}$('#salOk').onclick=()=>d.close();$('#salOk').focus()}}
+// Señales de alerta del Protocolo para Emergencias Médicas (tabla «Signos vitales y alertas»)
+function svAlertas(v){const a=[];if(v.spo2!=null&&v.spo2<92)a.push('SpO₂ menor de 92 %');
+ if((v.pa_sis!=null&&v.pa_sis>=180)||(v.pa_dia!=null&&v.pa_dia>=110))a.push('Presión 180/110 o más');
+ if(v.pa_sis!=null&&v.pa_sis<90)a.push('Sistólica menor de 90 (con síntomas)');
+ if(v.temp!=null&&v.temp>=39.5)a.push('Temperatura de 39,5 °C o más');
+ if(v.glucemia!=null&&(v.glucemia<70||v.glucemia>300))a.push('Glucemia menor de 70 o mayor de 300');return a}
 function svInputs(p){return `<table class="svin"><thead><tr><th scope="col">Signo</th><th scope="col">Valor</th></tr></thead><tbody>
   <tr><th scope="row"><label for="${p}Fc">Frecuencia cardíaca (pulso)</label><small>lpm</small></th><td><input type="number" id="${p}Fc" inputmode="numeric" min="0" max="300" placeholder="Número"></td></tr>
   <tr><th scope="row"><label for="${p}Ps">Presión arterial</label><small>mmHg</small></th><td><div class="pa"><input type="number" id="${p}Ps" inputmode="numeric" min="0" max="300" placeholder="Sist." aria-label="Presión sistólica"><b>/</b><input type="number" id="${p}Pd" inputmode="numeric" min="0" max="200" placeholder="Diast." aria-label="Presión diastólica"></div></td></tr>
@@ -869,7 +877,7 @@ async function verInc(id){const i=INC.find(x=>x.id===id),d=$('#dlg');if(!i)retur
  ${salHtml}
  <dl class="inc">${row('Lugar',(i.piso||'')+(i.sitio?', '+i.sitio:''))}${row('Cédula',i.cedula)}${row('Situación',i.situacion)}${row('Valoración',i.valoracion)}${row('Acciones realizadas',i.acciones)}${row('Traslado',(i.traslado||'')+(i.traslado_detalle?' — '+i.traslado_detalle:''))}${row('Observaciones',i.observaciones)}</dl>
 
- <div class="sep" id="svHist"><h3 style="font-size:17px">Signos vitales</h3>${sv.length?`<div class="scroll"><table class="svt"><thead><tr><th>Hora</th><th>FC<small>lpm</small></th><th>PA<small>mmHg</small></th><th>FR<small>rpm</small></th><th>T°<small>°C</small></th><th>SpO₂<small>%</small></th><th>AVDI</th><th>Glucemia<small>mg/dL</small></th><th>Nota</th></tr></thead><tbody>${sv.map(v=>`<tr><td>${esc(fDT(v.registrado_at))}</td><td>${v.fc??'—'}</td><td>${v.pa_sis!=null||v.pa_dia!=null?(v.pa_sis??'—')+'/'+(v.pa_dia??'—'):'—'}</td><td>${v.fr??'—'}</td><td>${v.temp??'—'}</td><td>${v.spo2??'—'}</td><td>${esc(v.avdi||'—')}</td><td>${v.glucemia??'—'}</td><td>${esc(v.nota||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Sin registros.</p>'}
+ <div class="sep" id="svHist"><h3 style="font-size:17px">Signos vitales</h3>${(()=>{const ult=sv.slice().sort((x,y)=>new Date(y.registrado_at)-new Date(x.registrado_at))[0];const u=ult?svAlertas(ult):[];return u.length?`<div class="sv-alerta" role="alert"><b><i data-lucide="triangle-alert"></i> Llamar al 9-1-1</b><span>Según el protocolo de la brigada, la última toma tiene señales de alerta: ${esc(u.join(" · "))}. Llame también si la persona se ve mal, aunque los valores sean normales.</span></div>`:""})()}${sv.length?`<div class="scroll"><table class="svt"><thead><tr><th>Hora</th><th>FC<small>lpm</small></th><th>PA<small>mmHg</small></th><th>FR<small>rpm</small></th><th>T°<small>°C</small></th><th>SpO₂<small>%</small></th><th>AVDI</th><th>Glucemia<small>mg/dL</small></th><th>Nota</th></tr></thead><tbody>${sv.map(v=>`<tr class="${svAlertas(v).length?'sv-al':''}"><td>${svAlertas(v).length?'⚠ ':''}${esc(fDT(v.registrado_at))}</td><td>${v.fc??'—'}</td><td>${v.pa_sis!=null||v.pa_dia!=null?(v.pa_sis??'—')+'/'+(v.pa_dia??'—'):'—'}</td><td>${v.fr??'—'}</td><td>${v.temp??'—'}</td><td>${v.spo2??'—'}</td><td>${esc(v.avdi||'—')}</td><td>${v.glucemia??'—'}</td><td>${esc(v.nota||'')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Sin registros.</p>'}
  ${i.cerrado_at?'':`${svInputs('v')}<button class="btn" id="vAdd" style="width:100%;margin-top:10px"><i data-lucide="activity"></i> Registrar nueva toma de signos</button>`}</div>
  <div class="sep"><h3 style="font-size:17px">Revaloraciones</h3>${rv.length?`<ul class="rev">${rv.map(r=>`<li><b>${fF(r.fecha)}</b> — ${esc(r.observacion)}</li>`).join('')}</ul>`:'<p class="muted">Sin revaloraciones.</p>'}</div>
  ${i.cerrado_at?`<div class="closed">Incidente cerrado el ${esc(fDT(i.cerrado_at))}</div>`:`
@@ -881,7 +889,7 @@ async function verInc(id){const i=INC.find(x=>x.id===id),d=$('#dlg');if(!i)retur
  if(!d.open)d.showModal();$('#cl').onclick=()=>{delete d.dataset.inc;d.close();renderInc()};
  if(!i.cerrado_at){
   $('#vAdd').onclick=async()=>{const row=svLeer('v',id);
-   if(svVacio(row)){toast('Escriba al menos un signo vital');return}
+   if(svVacio(row)){toast('Escriba al menos un signo vital');return}const _al=svAlertas(row);if(_al.length)setTimeout(()=>toast('⚠ Señal de alerta: '+_al[0]+'. Según el protocolo, llame al 9-1-1.'),900);
    const {error}=await sb.from('signos_vitales').insert(row);if(error)return fail(error,/check/.test(error.message)?'Revise los valores: alguno está fuera de rango':'No se pudieron registrar los signos');toast('Signos vitales registrados');verInc(id)};
   $('#rAdd').onclick=async()=>{const o=$('#rOb').value.trim();if(!o){toast('Escriba la observación');$('#rOb').focus();return}
    const {error}=await sb.from('revaloraciones').insert({atencion_id:id,fecha:$('#rFe').value||hoy(),observacion:o,created_by:user.id});if(error)return fail(error);toast('Revaloración agregada');await loadInc();verInc(id)};
@@ -900,14 +908,49 @@ const PR=[
  ['Evacuación general',['Suspenda lo que está haciendo y siga las indicaciones de la brigada.','Camine sin correr por la ruta de evacuación, sin usar ascensores.','Ayude a compañeros que necesiten apoyo para evacuar.','En el punto de reunión, repórtese en la app.','No regrese al edificio hasta que la brigada lo autorice.']]];
 window.__brPR=PR;
 let PROT={};PR.forEach(([t,st])=>PROT[t]={pasos:st,oficial:false});
-async function loadProt(){const {data}=await sb.from('protocolos').select('*');if(data&&data.length){PROT={};data.forEach(p=>PROT[p.tipo]={pasos:p.pasos||[],oficial:p.oficial,updated_at:p.updated_at,updated_by:p.updated_by});window.__brPR=TYPES.filter(t=>PROT[t]).map(t=>[t,PROT[t].pasos])}}
+let PROTB={};
+async function loadProt(){const {data}=await sb.from('protocolos').select('*');if(data&&data.length){PROT={};data.forEach(p=>PROT[p.tipo]={pasos:p.pasos||[],oficial:p.oficial,updated_at:p.updated_at,updated_by:p.updated_by,titulo:p.titulo||'',resumen:p.resumen||'',secciones:Array.isArray(p.secciones)?p.secciones:null});window.__brPR=TYPES.filter(t=>PROT[t]).map(t=>[t,PROT[t].pasos])}
+ PROTB={};if(isBrig){const {data:b}=await sb.from('protocolos_brigada').select('*');(b||[]).forEach(x=>PROTB[x.tipo]={secciones:Array.isArray(x.secciones)?x.secciones:[],updated_at:x.updated_at,updated_by:x.updated_by})}}
+// Secciones de protocolo: {t, intro, items[], num, tabla:{cols,filas}, nota}
+function protSecs(p){return p&&p.secciones&&p.secciones.length?p.secciones:(p&&p.pasos&&p.pasos.length?[{t:'',num:true,items:p.pasos}]:[])}
+const triClase=v=>/^roj/i.test(v)?'tri-r':/^amar/i.test(v)?'tri-a':/^verd/i.test(v)?'tri-v':'';
+function secHTML(secs,compacto){return (secs||[]).map(x=>`<section class="ps">${x.t?`<h4 class="ps-t">${esc(x.t)}</h4>`:''}${x.intro?`<p class="ps-i">${esc(x.intro)}</p>`:''}
+ ${x.items&&x.items.length?`<${x.num?'ol':'ul'} class="ps-l">${x.items.map(i=>`<li>${esc(i)}</li>`).join('')}</${x.num?'ol':'ul'}>`:''}
+ ${x.tabla&&x.tabla.filas&&x.tabla.filas.length?`<div class="scroll"><table class="ps-tb"><thead><tr>${x.tabla.cols.map(c=>`<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${x.tabla.filas.map(f=>`<tr>${f.map((c,j)=>j===0?`<th scope="row" class="${triClase(c)}">${esc(c)}</th>`:`<td data-l="${esc(x.tabla.cols[j]||'')}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:''}
+ ${x.nota?`<p class="ps-n"><b>Nota:</b> ${esc(x.nota)}</p>`:''}</section>`).join('')}
+// Formato de edición en texto: "## Sección", "> introducción", "- viñeta" (o línea simple), "1. paso", "| col | col |" (1ª fila = encabezado), "Nota: …"
+function secATexto(secs){return (secs||[]).map(x=>[ '## '+(x.t||''), x.intro?'> '+x.intro:'', ...(x.items||[]).map((i,k)=>(x.num?(k+1)+'. ':'- ')+i), ...(x.tabla&&x.tabla.cols?['| '+x.tabla.cols.join(' | ')+' |',...x.tabla.filas.map(f=>'| '+f.join(' | ')+' |')]:[]), x.nota?'Nota: '+x.nota:'' ].filter(l=>l!=='').join('\n')).join('\n\n')}
+function textoASec(txt){const out=[];let cur=null;const nueva=t=>{cur={t:t||''};out.push(cur)};
+ txt.split('\n').forEach(raw=>{const l=raw.trim();if(!l)return;
+  if(l.startsWith('## ')){nueva(l.slice(3).trim());return}if(!cur)nueva('');
+  let m;if(m=l.match(/^[-•]\s+(.*)$/)){(cur.items=cur.items||[]).push(m[1]);return}
+  if(m=l.match(/^\d+[.)]\s+(.*)$/)){(cur.items=cur.items||[]).push(m[1]);cur.num=true;return}
+  if(l.startsWith('|')){const cells=l.replace(/^\||\|$/g,'').split('|').map(c=>c.trim());if(!cur.tabla)cur.tabla={cols:cells,filas:[]};else cur.tabla.filas.push(cells);return}
+  if(m=l.match(/^nota:\s*(.*)$/i)){cur.nota=m[1];return}
+  if(m=l.match(/^>\s?(.*)$/)){cur.intro=cur.intro?cur.intro+' '+m[1]:m[1];return}
+  (cur.items=cur.items||[]).push(l)});
+ return out.filter(x=>x.t||x.intro||(x.items&&x.items.length)||x.tabla||x.nota)}
+function verProtBrig(t){const b=PROTB[t],d=$('#dlg');if(!b)return;delete d.dataset.inc;
+ d.innerHTML=`<div class="dh"><h2 style="font-size:21px">Protocolo de la brigada · ${esc(t)}</h2><div>Uso interno de la Brigada de Emergencias</div></div><div class="db prot-doc">${secHTML(b.secciones)}<p class="log">Actualizado ${esc(fDT(b.updated_at))}${b.updated_by?' · '+esc(b.updated_by):''}</p><button class="btn pri" id="cl" style="width:100%;margin-top:8px">Cerrar</button></div>`;
+ if(!d.open)d.showModal();try{lucide.createIcons()}catch(e){}$('#cl').onclick=()=>d.close()}
 function renderProtos(){
- $('#protos').innerHTML=TYPES.map(t=>{const p=PROT[t]||{pasos:[]};return `<details class="p" data-t="${esc(t)}"><summary><span class="ib"><i data-lucide="${PI[t]}"></i></span>${esc(t)}${p.oficial?'<span class="tag ok" style="margin-left:8px">Oficial</span>':'<span class="tag warn" style="margin-left:8px">Borrador</span>'}<i data-lucide="chevron-down" class="chev"></i></summary><ol>${p.pasos.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${isBrig?`<div class="pe"><button class="iconbtn" data-pe="${esc(t)}"><i data-lucide="pencil"></i>Editar protocolo</button></div>`:''}</details>`}).join('');
- $('#protos').querySelectorAll('[data-pe]').forEach(x=>x.onclick=()=>{const t=x.dataset.pe,p=PROT[t]||{pasos:[]},w=x.parentElement;
-  w.innerHTML=`<label class="f">Pasos (uno por línea)</label><textarea class="pe-ta" rows="7">${esc(p.pasos.join('\n'))}</textarea><label class="pe-of"><input type="checkbox" ${p.oficial?'checked':''}> Es la versión oficial aprobada</label><div class="grid2" style="margin-top:8px"><button class="btn pri pe-s">Guardar</button><button class="btn pe-c">Cancelar</button></div>`;
+ $('#protos').innerHTML=TYPES.map(t=>{const p=PROT[t]||{pasos:[]},b=PROTB[t];return `<details class="p" data-t="${esc(t)}"><summary><span class="ib"><i data-lucide="${PI[t]}"></i></span>${esc(t)}${p.oficial?'<span class="tag ok" style="margin-left:8px">Oficial</span>':'<span class="tag warn" style="margin-left:8px">Borrador</span>'}<i data-lucide="chevron-down" class="chev"></i></summary>
+ <div class="prot-doc">${p.titulo?`<h4 class="ps-t ps-tt">${esc(p.titulo)}</h4>`:''}${p.resumen?`<p class="ps-i">${esc(p.resumen)}</p>`:''}${secHTML(protSecs(p))}</div>
+ ${isBrig&&b?`<details class="prot-b"><summary><i data-lucide="book-open"></i> Protocolo de la brigada (uso interno)</summary><div class="prot-doc">${secHTML(b.secciones)}</div></details>`:''}
+ ${isBrig?`<div class="pe"><button class="iconbtn" data-pe="${esc(t)}"><i data-lucide="pencil"></i>Editar protocolo</button></div>`:''}</details>`}).join('');
+ $('#protos').querySelectorAll('[data-pe]').forEach(x=>x.onclick=()=>{const t=x.dataset.pe,p=PROT[t]||{pasos:[]},b=PROTB[t],w=x.parentElement;
+  w.innerHTML=`<p class="muted" style="font-size:12.5px;margin:0 0 6px">Formato: <code>## Sección</code> · <code>- viñeta</code> · <code>1. paso</code> · <code>| columna | columna |</code> (la 1.ª fila es el encabezado) · <code>Nota: …</code> · <code>&gt; texto introductorio</code>. Una línea sin símbolo es una viñeta.</p>
+  <label class="f">Título</label><input type="text" class="pe-ti" value="${esc(p.titulo||'')}">
+  <label class="f">Texto introductorio (para todo el personal)</label><textarea class="pe-re" rows="3">${esc(p.resumen||'')}</textarea>
+  <label class="f">Indicaciones para todo el personal</label><textarea class="pe-ta" rows="10">${esc(secATexto(protSecs(p)))}</textarea>
+  <label class="f">Protocolo de la brigada (solo brigadistas)</label><textarea class="pe-tb" rows="10" placeholder="Opcional">${esc(b?secATexto(b.secciones):'')}</textarea>
+  <label class="pe-of"><input type="checkbox" ${p.oficial?'checked':''}> Es la versión oficial aprobada</label><div class="grid2" style="margin-top:8px"><button class="btn pri pe-s">Guardar</button><button class="btn pe-c">Cancelar</button></div>`;
   w.querySelector('.pe-c').onclick=renderProtos;
-  w.querySelector('.pe-s').onclick=async()=>{const pasos=w.querySelector('.pe-ta').value.split('\n').map(z=>z.trim()).filter(Boolean);if(!pasos.length){toast('Escriba al menos un paso');return}
-   const {error}=await sb.from('protocolos').update({pasos,oficial:w.querySelector('.pe-of input').checked}).eq('tipo',t);if(error)return fail(error,'No se pudo guardar el protocolo');toast('Protocolo actualizado');await loadProt();renderProtos()}})}
+  w.querySelector('.pe-s').onclick=async()=>{const secs=textoASec(w.querySelector('.pe-ta').value);if(!secs.length){toast('Escriba al menos una indicación');return}
+   const pasos=(secs.find(x=>x.items&&x.items.length)||{items:[]}).items;
+   const {error}=await sb.from('protocolos').update({titulo:w.querySelector('.pe-ti').value.trim()||null,resumen:w.querySelector('.pe-re').value.trim()||null,secciones:secs,pasos:pasos.length?pasos:[secs[0].intro||secs[0].t],oficial:w.querySelector('.pe-of input').checked,updated_at:new Date().toISOString(),updated_by:me&&me.nombre||user.email}).eq('tipo',t);if(error)return fail(error,'No se pudo guardar el protocolo');
+   const tb=w.querySelector('.pe-tb').value.trim();if(tb||b){const {error:e2}=await sb.from('protocolos_brigada').upsert({tipo:t,secciones:textoASec(tb),updated_at:new Date().toISOString(),updated_by:me&&me.nombre||user.email});if(e2)return fail(e2,'No se pudo guardar el protocolo de la brigada')}
+   toast('Protocolo actualizado');await loadProt();renderProtos()}})}
 renderProtos();
 
 // Inicio: si ya hay sesión, entra directo
@@ -1891,6 +1934,40 @@ html.lq-refract .lq{-webkit-backdrop-filter:blur(3px) url(#lgR) blur(9px) satura
 .hist-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .hist-l li{display:grid;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--soft);font-size:14px}
 .hist-l .lnk{text-align:left;font-weight:600}
+
+.prot-doc{display:grid;gap:10px}
+.ps{display:grid;gap:6px}
+.ps-t{margin:4px 0 0;font-size:14px;font-weight:700;color:var(--brand-ink)}
+.ps-tt{font-size:15px}
+.ps-i{margin:0;font-size:14px;color:var(--ink);line-height:1.5}
+.ps-l{margin:0;padding-left:22px;display:grid;gap:4px;font-size:14.5px;line-height:1.45}
+.ps-n{margin:0;font-size:13.5px;background:var(--soft);border-left:3px solid var(--brand);padding:8px 10px;border-radius:8px}
+.ps-tb{width:100%;border-collapse:collapse;font-size:13.5px;min-width:420px}
+.ps-tb th,.ps-tb td{border:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+.ps-tb thead th{background:var(--brand-soft);color:var(--brand-ink);font-weight:700}
+.ps-tb tbody th{font-weight:600;background:var(--soft)}
+.ps-tb .tri-r{color:#b91c1c}.ps-tb .tri-a{color:#b45309}.ps-tb .tri-v{color:#15803d}
+.prot-mas{margin-top:10px}.prot-mas summary{cursor:pointer;font-weight:600;color:var(--brand);font-size:14px}.prot-mas p{font-size:14px;margin:8px 0}
+.prot-b{margin:10px 0;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--soft)}
+.prot-b summary{cursor:pointer;font-weight:600;display:flex;align-items:center;gap:8px;color:var(--brand-ink)}
+.prot-b summary svg.lucide{width:16px;height:16px}
+.prot-b .prot-doc{margin-top:8px}
+details.p .prot-doc{padding:4px 2px 8px}
+.svt tr.sv-al td{background:light-dark(#fff1f2,#3a1418)}
+.sv-alerta{margin:6px 0 10px;border:1px solid light-dark(#fecaca,#5a1f25);background:var(--brig-soft);border-radius:12px;padding:10px 12px;display:grid;gap:4px;font-size:14px}
+.sv-alerta b{display:flex;align-items:center;gap:6px;color:var(--brig)}.sv-alerta svg.lucide{width:17px;height:17px}
+.pe-ti{width:100%}
+
+@media(max-width:560px){
+ .ps-tb{min-width:0}
+ .ps-tb thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ .ps-tb,.ps-tb tbody,.ps-tb tr{display:block;width:100%}
+ .ps-tb tr{border:1px solid var(--line);border-radius:12px;margin-bottom:8px;overflow:hidden;background:var(--card)}
+ .ps-tb tbody th,.ps-tb td{display:block;border:0;border-bottom:1px solid var(--line)}
+ .ps-tb td:last-child{border-bottom:0}
+ .ps-tb td::before{content:attr(data-l);display:block;font-size:11.5px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.03em;margin-bottom:2px}
+ .prot-doc .scroll{overflow:visible}
+}
 </style>
 
 <script>
