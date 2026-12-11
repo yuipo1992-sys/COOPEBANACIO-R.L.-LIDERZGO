@@ -429,7 +429,7 @@ const VAPID='BHtzruiwR6Rtu1U4JH014vseLFbKt8_SpxLLXdfhUr4wGdFTgZH0Q9CODvFSbOvOwXx
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 let swReg=null;
-const APP_VER='2026-12-11a';
+const APP_VER='2026-12-11b';
 async function revisarVersion(){try{const r=await fetch('/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
  if(v&&v!==APP_VER){const f=document.getElementById('fForm');const editando=f&&document.getElementById('v-ficha').classList.contains('on')&&f.contains(document.activeElement);if(!editando)location.reload()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')revisarVersion()});setInterval(revisarVersion,5*60*1000);revisarVersion();
@@ -1967,6 +1967,13 @@ details.p .prot-doc{padding:4px 2px 8px}
  .ps-tb td:last-child{border-bottom:0}
  .ps-tb td::before{content:attr(data-l);display:block;font-size:11.5px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.03em;margin-bottom:2px}
  .prot-doc .scroll{overflow:visible}
+}
+
+/* Tarjetas del ingreso en pantallas medianas: una columna en vez de tres apretadas */
+@media(min-width:820px) and (max-width:1199px){
+ .lg-feat{grid-template-columns:1fr!important;gap:8px!important}
+ .lg-feat li{flex-direction:row!important;align-items:center!important;gap:12px!important;padding:10px 14px!important;min-height:0!important}
+ .lg-feat small{font-size:12.5px}
 }
 </style>
 
